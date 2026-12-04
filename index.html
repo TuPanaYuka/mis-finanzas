@@ -365,6 +365,16 @@ main{width:100%;max-width:1500px;margin:0 auto;padding:28px 32px 64px;flex:1}
 .account-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--surface);color:var(--text-2);border:1px solid var(--border);flex:none}
 .account-name{font-size:12px;font-weight:650;margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .account-type{font-size:10px;color:var(--text-3);margin-top:1px}
+.account-link{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 6px;border-radius:999px;background:var(--shared-soft);color:var(--shared);font-size:9.5px;font-weight:650;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-link svg{flex:none}
+.auto-move-badge{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:650;color:var(--shared);white-space:nowrap}
+.debt-pay-box{margin-top:2px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px}
+.debt-pay-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.debt-pay-balance{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}
+.debt-pay-sub{font-size:10.5px;color:var(--text-3);margin-top:1px;line-height:1.4}
+.debt-pay-modes .segmented{display:flex;width:100%}
+.debt-pay-modes .segmented button{flex:1;justify-content:center}
+.tx-link-note{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--shared)}
 .account-amount{font-size:20px;font-weight:750;letter-spacing:-.035em;margin-top:9px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .account-actions{display:flex;gap:1px;opacity:0;transition:opacity 120ms ease}
 .account-card:hover .account-actions{opacity:1}
@@ -1414,9 +1424,9 @@ function normCat(c){
   if(!isFinite(ord))ord=null;
   return {id:String((c&&c.id)||''),name:String((c&&c.name)||'Sin nombre'),type:TIPOS[c&&c.type]?c.type:'gasto',budget:Number(c&&c.budget)||0,parent:String((c&&c.parent)||''),ic:String((c&&c.ic)||''),color:String((c&&c.color)||''),ord:ord};
 }
-function normTx(t){return {id:safeId(t&&t.id),date:normDate(t&&t.date),cat:String((t&&t.cat)||''),subcat:String((t&&t.subcat)||''),account:String((t&&t.account)||''),amt:Math.abs(Number(t&&t.amt)||0),note:String((t&&t.note)||'')};}
+function normTx(t){return {id:safeId(t&&t.id),date:normDate(t&&t.date),cat:String((t&&t.cat)||''),subcat:String((t&&t.subcat)||''),account:String((t&&t.account)||''),amt:Math.abs(Number(t&&t.amt)||0),note:String((t&&t.note)||''),debtId:String((t&&t.debtId)||''),debtPaymentId:String((t&&t.debtPaymentId)||''),savingsSharedId:String((t&&t.savingsSharedId)||''),savingsConceptId:String((t&&t.savingsConceptId)||'')};}
 function inferCueType(name){var n=String(name||'').toLowerCase();if(/efectivo|cash|billetes?/.test(n))return 'efectivo';if(/inversi|binance|cripto|cedear|plazo fijo|fci|broker|acciones/.test(n))return 'inversion';if(/banco|santander|galicia|bbva|macro|naci[oó]n|provincia|hsbc|itau|ciudad|patagonia|supervielle|credicoop|cuenta/.test(n))return 'banco';if(/mercado ?pago|uala|brubank|naranja|personal pay|paypal|wise|virtual|billetera|prex|astropay|lemon|belo|modo/.test(n))return 'billetera';return 'otro';}
-function normCue(x){return {id:safeId(x&&x.id),name:String((x&&x.name)||'Cuenta'),amt:Number(x&&x.amt)||0,type:CUE_TYPES[x&&x.type]?x.type:inferCueType(x&&x.name)};}
+function normCue(x){return {id:safeId(x&&x.id),name:String((x&&x.name)||'Cuenta'),amt:Number(x&&x.amt)||0,type:CUE_TYPES[x&&x.type]?x.type:inferCueType(x&&x.name),linkedSharedId:String((x&&x.linkedSharedId)||''),linkedPersonId:String((x&&x.linkedPersonId)||'')};}
 function normFra(x){return {id:safeId(x&&x.id),name:String((x&&x.name)||'Frasco'),amt:Number(x&&x.amt)||0,target:Math.max(0,Number(x&&x.target)||0)};}
 function normDebt(x){
   x=x||{};
@@ -1424,7 +1434,7 @@ function normDebt(x){
   var payments=(Array.isArray(x.payments)?x.payments:[]).map(function(p){
     var prevDue=String((p&&p.prevDue)||'');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(prevDue))prevDue='';
-    return {id:stableId(p&&p.id,'dp',used),date:normDate(p&&p.date),amt:Math.abs(Number(p&&p.amt)||0),note:String((p&&p.note)||'').slice(0,120),prevDue:prevDue};
+    return {id:stableId(p&&p.id,'dp',used),date:normDate(p&&p.date),amt:Math.abs(Number(p&&p.amt)||0),note:String((p&&p.note)||'').slice(0,120),prevDue:prevDue,txId:String((p&&p.txId)||''),mode:['cuota','total','custom'].indexOf(p&&p.mode)>=0?p.mode:(prevDue?'cuota':'custom')};
   }).filter(function(p){return p.amt>0;});
   var balance=Math.max(0,Number(x.balance)||0);
   var original=Math.max(balance,Number(x.original)||0);
@@ -1475,7 +1485,7 @@ function normShared(a){
   var seenMe=false;
   people.forEach(function(p){if(p.me&&!seenMe)seenMe=true;else if(p.me)p.me=false;});
   var ids=people.map(function(p){return p.id;});
-  var moves=(Array.isArray(a.moves)?a.moves:[]).filter(function(m){return m&&ids.indexOf(String(m.personId))>-1;}).map(function(m){return {id:safeId(m.id),date:normDate(m.date),personId:String(m.personId),type:m.type==='retiro'?'retiro':'aporte',amt:Math.abs(Number(m.amt)||0),note:String(m.note||'')};});
+  var moves=(Array.isArray(a.moves)?a.moves:[]).filter(function(m){return m&&ids.indexOf(String(m.personId))>-1;}).map(function(m){return {id:safeId(m.id),date:normDate(m.date),personId:String(m.personId),type:m.type==='retiro'?'retiro':'aporte',amt:Math.abs(Number(m.amt)||0),note:String(m.note||''),auto:!!(m&&m.auto),sourceType:m&&m.sourceType==='tx'?'tx':m&&m.sourceType==='transfer'?'transfer':'',sourceId:String((m&&m.sourceId)||''),accountId:String((m&&m.accountId)||''),accountApplied:String((m&&m.accountApplied)||'')};});
   var concepts=(Array.isArray(a.concepts)?a.concepts:[]).map(function(c){
     var color=String((c&&c.color)||'blue');
     var alt=c&&c.amt2!=null&&c.amt2!==''?Number(c.amt2):null;
@@ -1539,6 +1549,44 @@ function normProfile(p){
   var rawAssets=Array.isArray(p.assets)?p.assets:[];
   var assetUsed={};
   var assets=rawAssets.map(function(x){var a=normAsset(x);a.id=stableId(x&&x.id,'as',assetUsed);return a;});
+  shared.forEach(function(a){
+    (a.moves||[]).forEach(function(m){
+      if(m.accountId)m.accountId=cueMap[m.accountId]||(cue.some(function(x){return x.id===m.accountId;})?m.accountId:'');
+      if(m.accountApplied)m.accountApplied=cueMap[m.accountApplied]||(cue.some(function(x){return x.id===m.accountApplied;})?m.accountApplied:'');
+    });
+  });
+  var seenPersonLinks={};
+  cue.forEach(function(a){
+    var sa=shared.find(function(x){return x.id===a.linkedSharedId;});
+    var person=sa&&sa.people.find(function(x){return x.id===a.linkedPersonId;});
+    if(!sa||!person){a.linkedSharedId='';a.linkedPersonId='';return;}
+    var key=sa.id+'|'+person.id;
+    if(seenPersonLinks[key]){a.linkedSharedId='';a.linkedPersonId='';}
+    else seenPersonLinks[key]=1;
+  });
+  tx.forEach(function(t){
+    if(t.savingsSharedId||t.savingsConceptId){
+      var sav=shared.find(function(x){return x.id===t.savingsSharedId;});
+      var concept=sav&&sav.concepts.find(function(x){return x.id===t.savingsConceptId;});
+      if(!sav||!concept){t.savingsSharedId='';t.savingsConceptId='';}
+    }
+    if(t.debtId||t.debtPaymentId){
+      var debt=debts.find(function(x){return x.id===t.debtId;});
+      if(!debt){t.debtId='';t.debtPaymentId='';}
+      else if(t.debtPaymentId&&!debt.payments.some(function(x){return x.id===t.debtPaymentId;})){
+        var linkedPay=debt.payments.find(function(x){return x.txId===t.id;});
+        t.debtPaymentId=linkedPay?linkedPay.id:'';
+      }
+    }
+  });
+  shared.forEach(function(a){
+    a.moves=a.moves.filter(function(m){
+      if(!m.auto)return true;
+      if(m.sourceType==='tx')return tx.some(function(t){return t.id===m.sourceId;});
+      if(m.sourceType==='transfer')return transfers.some(function(t){return t.id===m.sourceId;});
+      return false;
+    });
+  });
   return {id:safeId(p.id),name:String(p.name||'Personal'),base:Number(p.base)||0,cats:cats,tx:tx,cue:cue,fra:fra,shared:shared,transfers:transfers,debts:debts,assets:assets,catSort:catSort};
 }
 function normalizeRoot(d){var profs=[];if(d&&Array.isArray(d.profs)&&d.profs.length)profs=d.profs.map(normProfile);else if(d&&(Array.isArray(d.tx)||Array.isArray(d.cats)))profs=[normProfile(d)];if(!profs.length){var p=mkProfile('Personal',false);profs=[p];}var act=d&&d.act&&profs.some(function(p){return p.id===d.act;})?d.act:profs[0].id;return {v:2,act:act,profs:profs};}
@@ -1735,6 +1783,115 @@ function subcatsOf(parentId){var key=String(parentId==null?'':parentId);return S
 function accountById(id){var key=String(id==null?'':id);return S.cue.find(function(a){return String(a.id)===key;})||null;}
 function txAccountEffect(t){var c=catById(t&&t.cat);if(!c)return 0;var amt=Number(t.amt)||0;return c.type==='ingreso'?amt:-amt;}
 function adjustAccount(id,delta){var a=accountById(id);if(!a||!delta)return;a.amt=Math.round((a.amt+delta)*100)/100;}
+function sharedById(id){var key=String(id==null?'':id);return (S.shared||[]).find(function(a){return String(a.id)===key;})||null;}
+function sharedPersonById(a,id){var key=String(id==null?'':id);return a&&(a.people||[]).find(function(p){return String(p.id)===key;})||null;}
+function accountSharedLink(acc){
+  if(!acc||!acc.linkedSharedId||!acc.linkedPersonId)return null;
+  var a=sharedById(acc.linkedSharedId),p=sharedPersonById(a,acc.linkedPersonId);
+  return a&&p?{account:a,person:p}:null;
+}
+function linkedAccountForPerson(sharedId,personId){
+  return (S.cue||[]).find(function(a){return String(a.linkedSharedId)===String(sharedId)&&String(a.linkedPersonId)===String(personId);})||null;
+}
+function isDebtCategory(c){return !!c&&c.type==='gasto'&&/deud/i.test(String(c.name||''));}
+function activeDebts(){return (S.debts||[]).filter(function(d){return Number(d.balance)>0.005;}).sort(function(a,b){return String(a.due||'9999-12-31').localeCompare(String(b.due||'9999-12-31'));});}
+function sharedConceptTarget(sharedId,conceptId){
+  var a=sharedById(sharedId);if(!a)return null;
+  var c=(a.concepts||[]).find(function(x){return String(x.id)===String(conceptId);});
+  return c?{account:a,concept:c}:null;
+}
+function adjustSharedConcept(sharedId,conceptId,delta){
+  if(!delta)return null;
+  var target=sharedConceptTarget(sharedId,conceptId);if(!target)return null;
+  target.concept.amt=Math.round(((Number(target.concept.amt)||0)+delta)*100)/100;
+  return target;
+}
+function txDebtLinked(t){
+  if(!t||!t.debtId)return null;
+  var d=debtById(t.debtId);if(!d)return null;
+  var payment=(d.payments||[]).find(function(p){return String(p.id)===String(t.debtPaymentId);})||(d.payments||[]).find(function(p){return String(p.txId)===String(t.id);})||null;
+  return {debt:d,payment:payment};
+}
+function txSavingsLinked(t){
+  if(!t||!t.savingsSharedId||!t.savingsConceptId)return null;
+  return sharedConceptTarget(t.savingsSharedId,t.savingsConceptId);
+}
+function roundMoney(v){return Math.round((Number(v)||0)*100)/100;}
+function revertTxDebt(t){
+  if(!t)return;
+  var link=txDebtLinked(t);
+  if(link&&link.payment){
+    var d=link.debt,p=link.payment;
+    d.balance=Math.max(0,roundMoney((Number(d.balance)||0)+(Number(p.amt)||0)));
+    var list=d.payments||[];
+    var last=list[list.length-1];
+    if(last&&String(last.id)===String(p.id)&&p.prevDue)d.due=p.prevDue;
+    d.payments=list.filter(function(x){return String(x.id)!==String(p.id);});
+  }
+  t.debtId='';t.debtPaymentId='';
+}
+function applyTxDebt(t,d,date,note,mode,amt,skipDueAdvance){
+  if(!t||!d)return null;
+  var prevDue='';
+  if(mode==='cuota'&&d.due&&!skipDueAdvance){prevDue=d.due;d.due=advanceDueDate(d.due);}
+  var payment={id:uid(),date:date,amt:roundMoney(amt),note:String(note||'').slice(0,120),prevDue:prevDue,txId:String(t.id),mode:mode};
+  d.payments=d.payments||[];
+  d.payments.push(payment);
+  d.balance=Math.max(0,roundMoney((Number(d.balance)||0)-payment.amt));
+  t.debtId=d.id;t.debtPaymentId=payment.id;
+  return payment;
+}
+function revertTxSavings(t){
+  if(!t||!t.savingsSharedId||!t.savingsConceptId)return;
+  adjustSharedConcept(t.savingsSharedId,t.savingsConceptId,-(Number(t.amt)||0));
+  t.savingsSharedId='';t.savingsConceptId='';
+}
+function moveAccountDelta(m){return (m&&m.type==='aporte'?-1:1)*(Number(m&&m.amt)||0);}
+function moveAccountRevert(m){
+  if(!m||!m.accountApplied)return;
+  var acc=accountById(m.accountApplied);
+  if(acc)adjustAccount(acc.id,-moveAccountDelta(m));
+  m.accountApplied='';
+}
+function moveAccountApply(a,m){
+  m.accountApplied='';
+  var acc=linkedAccountForPerson(a.id,m.personId);
+  if(!acc)return;
+  adjustAccount(acc.id,moveAccountDelta(m));
+  m.accountApplied=acc.id;
+}
+function removeAutoMoves(sourceType,sourceId){
+  var id=String(sourceId==null?'':sourceId);
+  (S.shared||[]).forEach(function(a){
+    a.moves=(a.moves||[]).filter(function(m){return !(m.auto&&m.sourceType===sourceType&&String(m.sourceId)===id);});
+  });
+}
+function syncTxSharedMirror(t){
+  if(!t||!t.id)return;
+  removeAutoMoves('tx',t.id);
+  if(!t.account)return;
+  if(t.savingsSharedId&&t.savingsConceptId&&txSavingsLinked(t))return;
+  var acc=accountById(t.account);if(!acc)return;
+  var link=accountSharedLink(acc);if(!link)return;
+  var effect=txAccountEffect(t);if(!effect)return;
+  var amt=Math.round(Math.abs(effect)*100)/100;if(!(amt>0))return;
+  var c=catById(t.cat)||{name:'Movimiento'};
+  var note=(effect>0?'Ingreso':'Salida')+' · '+(t.note||c.name)+' ('+acc.name+')';
+  link.account.moves.push({id:uid(),date:t.date||todayISO(),personId:link.person.id,type:effect>0?'aporte':'retiro',amt:amt,note:note.slice(0,140),auto:true,sourceType:'tx',sourceId:t.id,accountId:acc.id,accountApplied:''});
+}
+function syncTransferSharedMirrors(t){
+  if(!t||!t.id)return;
+  removeAutoMoves('transfer',t.id);
+  var from=accountById(t.from),to=accountById(t.to);
+  var fromLink=from?accountSharedLink(from):null,toLink=to?accountSharedLink(to):null;
+  if(fromLink&&toLink&&fromLink.account.id===toLink.account.id&&fromLink.person.id===toLink.person.id)return;
+  if(fromLink){
+    fromLink.account.moves.push({id:uid(),date:t.date||todayISO(),personId:fromLink.person.id,type:'retiro',amt:Math.abs(Number(t.amt)||0),note:('Transferencia a '+(to?to.name:'otra cuenta')+' ('+from.name+')').slice(0,140),auto:true,sourceType:'transfer',sourceId:t.id,accountId:from.id,accountApplied:''});
+  }
+  if(toLink){
+    toLink.account.moves.push({id:uid(),date:t.date||todayISO(),personId:toLink.person.id,type:'aporte',amt:Math.abs(Number(t.amt)||0),note:('Transferencia desde '+(from?from.name:'otra cuenta')+' ('+to.name+')').slice(0,140),auto:true,sourceType:'transfer',sourceId:t.id,accountId:to.id,accountApplied:''});
+  }
+}
 function monthTotals(ym){var r={ingreso:0,gasto:0,ahorro:0,inversion:0};S.tx.forEach(function(t){if(t.date.slice(0,7)!==ym)return;var c=catById(t.cat);if(c)r[c.type]+=t.amt;});return r;}
 function allTotals(){var r={ingreso:0,gasto:0,ahorro:0,inversion:0};S.tx.forEach(function(t){var c=catById(t.cat);if(c)r[c.type]+=t.amt;});return r;}
 function categoryTotals(type,ym){var map={};S.tx.forEach(function(t){if(ym&&t.date.slice(0,7)!==ym)return;var c=catById(t.cat);if(!c||c.type!==type)return;var k=c.id;if(!map[k])map[k]={cat:c,value:0,count:0};map[k].value+=t.amt;map[k].count++;});return Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return b.value-a.value;});}
@@ -2091,7 +2248,7 @@ function catAvatar(c,size){var col=catColor(c);return '<span class="cat-avatar" 
 function accountIcon(type,size){var meta=CUE_TYPES[type]||CUE_TYPES.otro;return ic(meta.icon,size||15);}
 function accountTypeLabel(type){return (CUE_TYPES[type]||CUE_TYPES.otro).label;}
 function typeName(type){return TIPOS[type]||'Movimiento';}
-function txRow(t,actions){var c=catById(t.cat)||{name:'Sin categoría',type:'gasto'};var sub=t.subcat?catById(t.subcat):null;var acc=t.account?accountById(t.account):null;var tone=TIPO_TONE[c.type]||'ga';var title=t.note||(sub?sub.name:c.name);var sign=c.type==='ingreso'?'+':c.type==='gasto'?'−':'';return '<div class="tx-row"><div class="tx-left">'+catAvatar(c)+'<div style="min-width:0"><div class="tx-title">'+esc(title)+'</div><div class="tx-meta"><span>'+esc(c.name)+(sub?' <span class="tx-subcat">› '+esc(sub.name)+'</span>':'')+'</span><span>·</span><span>'+esc(dateLabel(t.date))+'</span>'+(acc?'<span class="tx-account">'+ic('wallet',10)+esc(acc.name)+'</span>':'')+'<span class="badge '+tone+'" style="margin-left:2px">'+typeName(c.type)+'</span></div></div></div><div class="tx-amount '+tone+'">'+sign+fmt(t.amt)+'</div>'+(actions?'<div class="tx-actions"><button class="icon-btn" onclick="openTxModal(\''+t.id+'\')" aria-label="Editar movimiento" title="Editar">'+ic('edit',14)+'</button><button class="icon-btn danger" onclick="deleteTx(\''+t.id+'\')" aria-label="Eliminar movimiento" title="Eliminar">'+ic('trash',14)+'</button></div>':'<div></div>')+'</div>';}
+function txRow(t,actions){var c=catById(t.cat)||{name:'Sin categoría',type:'gasto'};var sub=t.subcat?catById(t.subcat):null;var acc=t.account?accountById(t.account):null;var debt=txDebtLinked(t);var sav=txSavingsLinked(t);var tone=TIPO_TONE[c.type]||'ga';var title=t.note||(sub?sub.name:c.name);var sign=c.type==='ingreso'?'+':c.type==='gasto'?'−':'';var debtBadge=debt?'<span class="tx-link-note" title="Pago de '+esc(debt.debt.name)+'">'+ic('debt',10)+esc(debt.debt.name)+'</span>':'';var savBadge=sav?'<span class="tx-link-note" title="Vinculado a '+esc(sav.account.name)+'">'+ic('piggy',10)+esc(sav.concept.name)+'</span>':'';return '<div class="tx-row"><div class="tx-left">'+catAvatar(c)+'<div style="min-width:0"><div class="tx-title">'+esc(title)+'</div><div class="tx-meta"><span>'+esc(c.name)+(sub?' <span class="tx-subcat">› '+esc(sub.name)+'</span>':'')+'</span><span>·</span><span>'+esc(dateLabel(t.date))+'</span>'+(acc?'<span class="tx-account">'+ic('wallet',10)+esc(acc.name)+'</span>':'')+debtBadge+savBadge+'<span class="badge '+tone+'" style="margin-left:2px">'+typeName(c.type)+'</span></div></div></div><div class="tx-amount '+tone+'">'+sign+fmt(t.amt)+'</div>'+(actions?'<div class="tx-actions">'+(sav?'<button class="icon-btn" onclick="unlinkSavingsTx(\''+t.id+'\')" aria-label="Desvincular del ahorro compartido" title="Desvincular del ahorro compartido">'+ic('link',13)+'</button>':'')+'<button class="icon-btn" onclick="openTxModal(\''+t.id+'\')" aria-label="Editar movimiento" title="Editar">'+ic('edit',14)+'</button><button class="icon-btn danger" onclick="deleteTx(\''+t.id+'\')" aria-label="Eliminar movimiento" title="Eliminar">'+ic('trash',14)+'</button></div>':'<div></div>')+'</div>';}
 function filteredTx(type){var key=TIPO_PAGE[type]||type;var f=state.filters[key]||{q:'',cat:'all',sort:'date'};var list=txOfType(type,state.cur);var fcat=String(f.cat||'all');if(fcat!=='all'){if(fcat.indexOf('c:')===0){var cid=fcat.slice(2);var cf=catById(cid);if(cf&&!cf.parent)list=list.filter(function(t){return String(t.cat)===cid;});}else if(fcat.indexOf('s:')===0){var sid=fcat.slice(2);var sf=catById(sid);if(sf&&sf.parent)list=list.filter(function(t){return String(t.subcat)===sid;});}else{list=list.filter(function(t){return String(t.cat)===fcat||String(t.subcat)===fcat;});}}if(f.q){var q=f.q.toLowerCase();list=list.filter(function(t){var c=catById(t.cat)||{name:''};var sub=t.subcat?catById(t.subcat):null;var acc=t.account?accountById(t.account):null;return (t.note+' '+c.name+' '+(sub?sub.name:'')+' '+(acc?acc.name:'')).toLowerCase().indexOf(q)>-1;});}if(f.sort==='amount-desc')list.sort(function(a,b){return b.amt-a.amt;});else if(f.sort==='amount-asc')list.sort(function(a,b){return a.amt-b.amt;});else if(f.sort==='category')list.sort(function(a,b){var ca=catById(a.cat)||{name:''},cb=catById(b.cat)||{name:''};var sa=a.subcat?catById(a.subcat):null,sb=b.subcat?catById(b.subcat):null;return (ca.name+(sa?' '+sa.name:'')).localeCompare(cb.name+(sb?' '+sb.name:''))||b.date.localeCompare(a.date);});else list.sort(function(a,b){return b.date.localeCompare(a.date);});return list;}
 function filterLabel(value){var v=String(value==null?'':value);if(!v||v==='all')return '';if(v.indexOf('s:')===0){var s=catById(v.slice(2));if(s){var p=catById(s.parent);return (p?p.name+' › ':'')+s.name;}}if(v.indexOf('c:')===0){var c=catById(v.slice(2));return c?c.name:'';}var c2=catById(v);return c2?c2.name:'';}
 function txSummaryHTML(type){var list=filteredTx(type);var total=sum(list,function(t){return t.amt;});var f=state.filters[TIPO_PAGE[type]||type]||{};var label=filterLabel(f.cat);return '<span><b>'+list.length+'</b> movimiento'+(list.length===1?'':'s')+(label?' · '+esc(label):'')+'</span><span>Total: <b>'+esc(fmt(total))+'</b></span>';}
@@ -2460,8 +2617,8 @@ function vIngresos(){var m=monthTotals(state.cur),prev=monthTotals(addMonth(stat
 function vGastos(){var m=monthTotals(state.cur),prev=monthTotals(addMonth(state.cur,-1));var list=txOfType('gasto',state.cur);var top=categoryTotals('gasto',state.cur)[0];var dayCount=state.cur===todayISO().slice(0,7)?new Date().getDate():daysInMonth(state.cur);var daily=m.gasto/Math.max(dayCount,1);var b=budgetSummary(state.cur);var budgetKpi=b.totalBudget>0?kpiRaw('Presupuesto restante',esc(fmt(b.remaining)),'<span>de '+esc(fmt(b.totalBudget))+' presupuestados</span>',b.remaining<0?'ga':'in','target',b.remaining<0?'ga':''):kpiRaw('Presupuesto restante','—','<span>Definí límites en Categorías</span>','wa','target');return '<div class="grid kpis section">'+kpiCard('Gastos del mes',m.gasto,prev.gasto,'ga','expense',{inverse:true})+kpiRaw('Promedio diario',esc(fmt(daily)),'<span>en '+dayCount+' días</span>','ga','calendar')+kpiRaw('Mayor categoría',top?esc(top.cat.name):'—',top?'<span>'+esc(fmt(top.value))+'</span>':'<span>Sin datos este mes</span>','ga','tag',top?'sm':'')+budgetKpi+'</div><div class="grid dash-main section"><div class="card card-pad"><div class="card-head"><div><h2 class="card-title">Evolución de gastos</h2><div class="card-desc">Últimos 6 meses</div></div></div>'+barChart(series(6,state.cur),{series:['gasto'],legend:false})+'</div>'+chartDonutCard('gasto')+'</div>'+budgetCard(state.cur)+categorySquaresCard('gasto')+typeMovementsCard('gasto');}
 function vAhorros(){var m=monthTotals(state.cur),prev=monthTotals(addMonth(state.cur,-1));var saved=totalSavings(),jars=totalJars();var rate=m.ingreso>0?m.ahorro/m.ingreso*100:0;var top=categoryTotals('ahorro',state.cur)[0];return '<div class="grid kpis section">'+kpiCard('Ahorro del mes',m.ahorro,prev.ahorro,'ah','savings')+kpiRaw('Tasa de ahorro',pct(rate),'<span>del ingreso del mes</span>','ah','chart')+kpiRaw('Ahorro acumulado',esc(fmt(saved)),'<span>histórico de este espacio</span>','ah','savings')+kpiRaw('En frascos',esc(fmt(jars)),'<span>'+(saved-jars>=0?esc(fmt(saved-jars))+' sin asignar':'más que el ahorro acumulado')+'</span>','wa','target')+'</div><div class="grid dash-main section"><div class="card card-pad"><div class="card-head"><div><h2 class="card-title">Evolución del ahorro</h2><div class="card-desc">Últimos 6 meses</div></div></div>'+barChart(series(6,state.cur),{series:['ahorro'],legend:false})+'</div>'+chartDonutCard('ahorro')+'</div>'+jarsCard()+categorySquaresCard('ahorro')+typeMovementsCard('ahorro');}
 function sharedTabs(){return '<div class="shared-tabs">'+S.shared.map(function(a){var t=sharedTotals(a);return '<button class="shared-tab '+(a.id===state.sharedSel?'active':'')+'" onclick="selectShared(\''+a.id+'\')">'+ic('users',14)+esc(a.name)+'<span class="badge">'+esc(fmt0(t.grandTotal))+'</span></button>';}).join('')+'<button class="shared-tab add" onclick="openSharedModal()">'+ic('plus',14)+' Nueva cuenta</button></div>';}
-function personCard(a,p,total){var col=personColor(a,p.id);var share=total>0?clamp(p.bal/total*100,0,100):0;var owned=p.owned?'<span>Conceptos '+esc(fmt(p.owned))+'</span>':'';return '<div class="person-card"><div class="person-top"><span class="person-avatar" style="background:'+col+'">'+esc(initials(p.name))+'</span><div class="person-info"><div class="person-name">'+esc(p.name)+(p.me?'<span class="badge sh">Vos</span>':'')+'</div><div class="person-sub">'+pct(total>0?p.bal/total*100:0)+' del total</div></div><div class="person-actions"><button class="icon-btn" onclick="openPersonModal(\''+p.id+'\')" aria-label="Editar persona" title="Editar">'+ic('edit',13)+'</button><button class="icon-btn danger" onclick="deletePerson(\''+p.id+'\')" aria-label="Eliminar persona" title="Eliminar">'+ic('trash',13)+'</button></div></div><div class="person-balance '+(p.bal<0?'negative':'')+'">'+esc(fmt(p.bal))+'</div><div class="person-meta"><span>Aportó '+esc(fmt(p.dep))+'</span><span>Retiró '+esc(fmt(p.wit))+'</span>'+owned+'</div><div class="progress"><span style="width:'+share+'%;background:'+col+'"></span></div></div>';}
-function sharedMoveRow(a,m){var p=a.people.find(function(x){return x.id===m.personId;})||{id:'',name:'Persona'};var col=personColor(a,p.id);var isA=m.type==='aporte';return '<div class="tx-row"><div class="tx-left"><span class="tx-avatar" style="background:'+col+'22;color:'+col+'">'+esc(initials(p.name))+'</span><div style="min-width:0"><div class="tx-title">'+esc(p.name)+' <span class="badge '+(isA?'in':'ga')+'">'+(isA?'Aporte':'Retiro')+'</span></div><div class="tx-meta"><span>'+esc(dateLabel(m.date))+'</span>'+(m.note?'<span>·</span><span>'+esc(m.note)+'</span>':'')+'</div></div></div><div class="tx-amount '+(isA?'in':'ga')+'">'+(isA?'+':'−')+esc(fmt(m.amt))+'</div><div class="tx-actions"><button class="icon-btn" onclick="openMoveModal(\''+m.id+'\')" aria-label="Editar movimiento" title="Editar">'+ic('edit',14)+'</button><button class="icon-btn danger" onclick="deleteMove(\''+m.id+'\')" aria-label="Eliminar movimiento" title="Eliminar">'+ic('trash',14)+'</button></div></div>';}
+function personCard(a,p,total){var col=personColor(a,p.id);var share=total>0?clamp(p.bal/total*100,0,100):0;var owned=p.owned?'<span>Conceptos '+esc(fmt(p.owned))+'</span>':'';var link=linkedAccountForPerson(a.id,p.id);var linked=link?'<span class="badge outline" style="margin-left:4px" title="Cuenta vinculada: '+esc(link.name)+'">'+ic('link',10)+' '+esc(link.name)+'</span>':'';return '<div class="person-card"><div class="person-top"><span class="person-avatar" style="background:'+col+'">'+esc(initials(p.name))+'</span><div class="person-info"><div class="person-name">'+esc(p.name)+(p.me?'<span class="badge sh">Vos</span>':'')+linked+'</div><div class="person-sub">'+pct(total>0?p.bal/total*100:0)+' del total</div></div><div class="person-actions"><button class="icon-btn" onclick="openPersonModal(\''+p.id+'\')" aria-label="Editar persona" title="Editar">'+ic('edit',13)+'</button><button class="icon-btn danger" onclick="deletePerson(\''+p.id+'\')" aria-label="Eliminar persona" title="Eliminar">'+ic('trash',13)+'</button></div></div><div class="person-balance '+(p.bal<0?'negative':'')+'">'+esc(fmt(p.bal))+'</div><div class="person-meta"><span>Aportó '+esc(fmt(p.dep))+'</span><span>Retiró '+esc(fmt(p.wit))+'</span>'+owned+'</div><div class="progress"><span style="width:'+share+'%;background:'+col+'"></span></div></div>';}
+function sharedMoveRow(a,m){var p=a.people.find(function(x){return x.id===m.personId;})||{id:'',name:'Persona'};var col=personColor(a,p.id);var isA=m.type==='aporte';var auto=!!m.auto;var acc=m.accountId?accountById(m.accountId):null;var applied=m.accountApplied?accountById(m.accountApplied):null;var autoBadge=auto?'<span class="auto-move-badge" title="Generado automáticamente desde '+(acc?esc(acc.name):'la cuenta vinculada')+'">'+ic('link',10)+' Auto</span>':'';var linkedBadge=!auto&&applied?'<span class="tx-account">'+ic('link',10)+esc(applied.name)+'</span>':'';var actions=auto?'<div class="tx-actions"><span class="auto-move-badge" title="Se actualiza desde el movimiento original">'+ic('link',13)+' Auto</span></div>':'<div class="tx-actions"><button class="icon-btn" onclick="openMoveModal(\''+m.id+'\')" aria-label="Editar movimiento" title="Editar">'+ic('edit',14)+'</button><button class="icon-btn danger" onclick="deleteMove(\''+m.id+'\')" aria-label="Eliminar movimiento" title="Eliminar">'+ic('trash',14)+'</button></div>';return '<div class="tx-row"><div class="tx-left"><span class="tx-avatar" style="background:'+col+'22;color:'+col+'">'+esc(initials(p.name))+'</span><div style="min-width:0"><div class="tx-title">'+esc(p.name)+' <span class="badge '+(isA?'in':'ga')+'">'+(isA?'Aporte':'Retiro')+'</span> '+autoBadge+'</div><div class="tx-meta"><span>'+esc(dateLabel(m.date))+'</span>'+(m.note?'<span>·</span><span>'+esc(m.note)+'</span>':'')+linkedBadge+'</div></div></div><div class="tx-amount '+(isA?'in':'ga')+'">'+(isA?'+':'−')+esc(fmt(m.amt))+'</div>'+actions+'</div>';}
 function sharedMoveListHTML(a){var list=(a.moves||[]).slice();if(state.sharedFilter!=='all')list=list.filter(function(m){return m.personId===state.sharedFilter;});list.sort(function(x,y){return y.date.localeCompare(x.date);});if(!list.length)return emptyState('users','Sin movimientos','Registrá el primer aporte o retiro de esta cuenta.','<button class="btn sm primary" onclick="openMoveModal()">Nuevo movimiento</button>');return '<div class="tx-list">'+list.map(function(m){return sharedMoveRow(a,m);}).join('')+'</div>';}
 function sharedSections(a){var map={},order=[];(a.concepts||[]).forEach(function(c){var s=String(c.section||'').trim();if(!s)return;if(!map[s]){map[s]=[];order.push(s);}map[s].push(c);});return order.map(function(name){var list=map[name];return {name:name,concepts:list,total:sum(list,function(c){return Number(c.amt)||0;})};});}
 function noteAmtClass(n){return n<0?'neg':n>0?'pos':'zero';}
@@ -2545,6 +2702,7 @@ function saveTransfer(id,dlg){
   tr.date=date;tr.from=from;tr.to=to;tr.amt=amt;tr.note=note;
   if(!old)S.transfers.push(tr);
   adjustAccount(from,-amt);adjustAccount(to,amt);
+  syncTransferSharedMirrors(tr);
   save();closeModal(dlg);render();toast(old?'Transferencia actualizada':'Transferencia registrada');
 }
 function deleteTransfer(id){
@@ -2554,12 +2712,13 @@ function deleteTransfer(id){
   var route=f&&to?' de <b>'+esc(f.name)+'</b> a <b>'+esc(to.name)+'</b>':'';
   confirmAction('Eliminar transferencia','¿Querés eliminar la transferencia de <b>'+esc(fmt(t.amt))+'</b>'+route+'?','Eliminar',function(){
     adjustAccount(t.from,t.amt);adjustAccount(t.to,-t.amt);
+    removeAutoMoves('transfer',id);
     S.transfers=S.transfers.filter(function(x){return x.id!==id;});
     save();render();toast('Transferencia eliminada');
   },true,'trash');
 }
 
-function vCuentas(){var total=totalAccounts(),accounts=S.cue.slice().sort(function(a,b){return b.amt-a.amt;});var largest=accounts[0];var positive=accounts.filter(function(a){return a.amt>0;});var accountColors={};accounts.forEach(function(a,i){accountColors[a.id]=PALETTE[i%PALETTE.length];});var bars=positive.map(function(a){var col=accountColors[a.id];return '<span style="width:'+(total>0?clamp(a.amt/total*100,0,100):0)+'%;background:'+col+'" title="'+esc(a.name)+': '+esc(fmt(a.amt))+'"></span>';}).join('');var legend=positive.slice(0,6).map(function(a){return '<span><i style="background:'+accountColors[a.id]+'"></i>'+esc(a.name)+'</span>';}).join('');var cards=accounts.map(function(a){return '<div class="account-card"><div class="account-top"><span class="account-icon">'+accountIcon(a.type,15)+'</span><div class="account-actions"><button class="icon-btn" onclick="openAccountModal(\''+a.id+'\')" aria-label="Editar cuenta" title="Editar">'+ic('edit',13)+'</button><button class="icon-btn danger" onclick="deleteAccount(\''+a.id+'\')" aria-label="Eliminar cuenta" title="Eliminar">'+ic('trash',13)+'</button></div></div><div class="account-name">'+esc(a.name)+'</div><div class="account-type">'+esc(accountTypeLabel(a.type))+'</div><div class="account-amount">'+esc(fmt(a.amt))+'</div></div>';}).join('');return '<div class="grid kpis section">'+kpiRaw('Total en cuentas',esc(fmt(total)),'<span>'+accounts.length+' cuenta'+(accounts.length===1?'':'s')+' cargada'+(accounts.length===1?'':'s')+'</span>','in','wallet')+kpiRaw('Mayor saldo',largest?esc(largest.name):'—',largest?'<span>'+esc(fmt(largest.amt))+'</span>':'<span>Sin cuentas todavía</span>','in','bank',largest?'sm':'')+kpiRaw('En frascos',esc(fmt(totalJars())),'<span>dinero separado para metas</span>','ah','target')+kpiRaw('Ahorro acumulado',esc(fmt(totalSavings())),'<span>histórico de este espacio</span>','ah','savings')+'</div><div class="card card-pad section"><div class="card-head"><div><h2 class="card-title">Tus cuentas y billeteras</h2><div class="card-desc">Los saldos se ajustan con los movimientos asociados y también podés editarlos a mano.</div></div><button class="btn primary sm" onclick="openAccountModal()">'+ic('plus',14)+' Nueva cuenta</button></div>'+(positive.length?'<div class="distribution-bar">'+bars+'</div><div class="distribution-legend">'+legend+'</div>':'')+'<div class="accounts-grid" style="margin-top:14px">'+(cards||'')+'<button class="account-add" onclick="openAccountModal()">'+ic('plus',15)+' Agregar cuenta</button></div></div>'+transfersCard()+'<div class="card card-pad section"><div class="card-head"><div><h2 class="card-title">Cómo se organiza tu dinero</h2><div class="card-desc">Una vista rápida de tus saldos y metas</div></div></div><div class="reconcile-row"><span class="n">Total en cuentas</span><b>'+esc(fmt(totalAccounts()))+'</b></div><div class="reconcile-row"><span class="n">En frascos de ahorro</span><b>'+esc(fmt(totalJars()))+'</b></div><div class="reconcile-row"><span class="n">Sin asignar a frascos</span><b class="'+(totalAccounts()-totalJars()<0?'neg':'pos')+'">'+esc(fmt(totalAccounts()-totalJars()))+'</b></div><div class="form-hint" style="margin-top:10px">Los frascos son una forma de separar mentalmente el ahorro; no descuentan automáticamente el saldo de tus cuentas.</div></div>';}
+function vCuentas(){var total=totalAccounts(),accounts=S.cue.slice().sort(function(a,b){return b.amt-a.amt;});var largest=accounts[0];var positive=accounts.filter(function(a){return a.amt>0;});var accountColors={};accounts.forEach(function(a,i){accountColors[a.id]=PALETTE[i%PALETTE.length];});var bars=positive.map(function(a){var col=accountColors[a.id];return '<span style="width:'+(total>0?clamp(a.amt/total*100,0,100):0)+'%;background:'+col+'" title="'+esc(a.name)+': '+esc(fmt(a.amt))+'"></span>';}).join('');var legend=positive.slice(0,6).map(function(a){return '<span><i style="background:'+accountColors[a.id]+'"></i>'+esc(a.name)+'</span>';}).join('');var cards=accounts.map(function(a){var link=accountSharedLink(a);var linkBadge=link?'<div class="account-link" title="Vinculada a '+esc(link.person.name)+' en '+esc(link.account.name)+'">'+ic('link',10)+'<span>'+esc(link.person.name)+' · '+esc(link.account.name)+'</span></div>':'';return '<div class="account-card"><div class="account-top"><span class="account-icon">'+accountIcon(a.type,15)+'</span><div class="account-actions"><button class="icon-btn" onclick="openAccountModal(\''+a.id+'\')" aria-label="Editar cuenta" title="Editar">'+ic('edit',13)+'</button><button class="icon-btn danger" onclick="deleteAccount(\''+a.id+'\')" aria-label="Eliminar cuenta" title="Eliminar">'+ic('trash',13)+'</button></div></div><div class="account-name">'+esc(a.name)+'</div><div class="account-type">'+esc(accountTypeLabel(a.type))+'</div>'+linkBadge+'<div class="account-amount">'+esc(fmt(a.amt))+'</div></div>';}).join('');return '<div class="grid kpis section">'+kpiRaw('Total en cuentas',esc(fmt(total)),'<span>'+accounts.length+' cuenta'+(accounts.length===1?'':'s')+' cargada'+(accounts.length===1?'':'s')+'</span>','in','wallet')+kpiRaw('Mayor saldo',largest?esc(largest.name):'—',largest?'<span>'+esc(fmt(largest.amt))+'</span>':'<span>Sin cuentas todavía</span>','in','bank',largest?'sm':'')+kpiRaw('En frascos',esc(fmt(totalJars())),'<span>dinero separado para metas</span>','ah','target')+kpiRaw('Ahorro acumulado',esc(fmt(totalSavings())),'<span>histórico de este espacio</span>','ah','savings')+'</div><div class="card card-pad section"><div class="card-head"><div><h2 class="card-title">Tus cuentas y billeteras</h2><div class="card-desc">Los saldos se ajustan con los movimientos asociados y también podés editarlos a mano.</div></div><button class="btn primary sm" onclick="openAccountModal()">'+ic('plus',14)+' Nueva cuenta</button></div>'+(positive.length?'<div class="distribution-bar">'+bars+'</div><div class="distribution-legend">'+legend+'</div>':'')+'<div class="accounts-grid" style="margin-top:14px">'+(cards||'')+'<button class="account-add" onclick="openAccountModal()">'+ic('plus',15)+' Agregar cuenta</button></div></div>'+transfersCard()+'<div class="card card-pad section"><div class="card-head"><div><h2 class="card-title">Cómo se organiza tu dinero</h2><div class="card-desc">Una vista rápida de tus saldos y metas</div></div></div><div class="reconcile-row"><span class="n">Total en cuentas</span><b>'+esc(fmt(totalAccounts()))+'</b></div><div class="reconcile-row"><span class="n">En frascos de ahorro</span><b>'+esc(fmt(totalJars()))+'</b></div><div class="reconcile-row"><span class="n">Sin asignar a frascos</span><b class="'+(totalAccounts()-totalJars()<0?'neg':'pos')+'">'+esc(fmt(totalAccounts()-totalJars()))+'</b></div><div class="form-hint" style="margin-top:10px">Los frascos son una forma de separar mentalmente el ahorro; no descuentan automáticamente el saldo de tus cuentas.</div></div>';}
 function debtCardHTML(d,i){
   var info=debtDueInfo(d);
   var p=debtProgress(d);
@@ -2799,9 +2958,89 @@ function confirmAction(title,text,label,onConfirm,danger,iconName){openModal({ti
 function catOptions(type,selected){var cats=topCats(type);if(!cats.length)return '<option value="">Sin categorías de este tipo</option>';return '<option value="">Seleccioná una categoría</option>'+cats.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(selected)?' selected':'')+'>'+esc(c.name)+'</option>';}).join('');}
 function subcatOptions(parentId,selected){var subs=subcatsOf(parentId);return '<option value="">Sin subcategoría</option>'+subs.map(function(s){return '<option value="'+s.id+'"'+(String(s.id)===String(selected)?' selected':'')+'>'+esc(s.name)+'</option>';}).join('');}
 function updateTxSubcat(selected){var catSel=$('txCat'),wrap=$('txSubWrap'),subSel=$('txSubcat');if(!catSel||!wrap||!subSel)return;var subs=catSel.value?subcatsOf(catSel.value):[];if(!subs.length){wrap.style.display='none';subSel.innerHTML='';return;}wrap.style.display='';subSel.innerHTML=subcatOptions(catSel.value,selected||'');}
-function onTxCatChange(){updateTxSubcat('');}
-function accountOptions(selected){if(!S.cue.length)return '<option value="">Sin cuentas creadas</option>';return '<option value="">Sin cuenta (no ajusta saldos)</option>'+S.cue.map(function(a){return '<option value="'+a.id+'"'+(String(a.id)===String(selected)?' selected':'')+'>'+esc(a.name)+' · '+esc(accountTypeLabel(a.type))+'</option>';}).join('');}
-function setTxType(type){var seg=$('txTypeSeg');if(!seg)return;seg.querySelectorAll('button').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-type')===type);});var sel=$('txCat');if(sel)sel.innerHTML=catOptions(type,null);updateTxSubcat('');}
+function onTxCatChange(){updateTxSubcat('');updateTxDebtUI(true);updateTxSavingsUI();}
+function accountOptions(selected){if(!S.cue.length)return '<option value="">Sin cuentas creadas</option>';return '<option value="">Sin cuenta (no ajusta saldos)</option>'+S.cue.map(function(a){var link=accountSharedLink(a);return '<option value="'+a.id+'"'+(String(a.id)===String(selected)?' selected':'')+'>'+esc(a.name)+' · '+esc(accountTypeLabel(a.type))+(link?' · '+esc(link.person.name):'')+'</option>';}).join('');}
+function setTxType(type){var seg=$('txTypeSeg');if(!seg)return;seg.querySelectorAll('button').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-type')===type);});var sel=$('txCat');if(sel)sel.innerHTML=catOptions(type,null);updateTxSubcat('');updateTxDebtUI(false);updateTxSavingsUI();}
+function txTypeSelected(){var seg=$('txTypeSeg');var b=seg?seg.querySelector('button.active'):null;return b?b.getAttribute('data-type'):'gasto';}
+function txDebtModeSelected(){var seg=$('txDebtModeSeg');var b=seg?seg.querySelector('button.active'):null;return b?b.getAttribute('data-mode'):'cuota';}
+function debtPayOptions(selected,includeId){
+  var list=activeDebts().slice();
+  if(includeId){var inc=debtById(includeId);if(inc&&!list.some(function(d){return String(d.id)===String(inc.id);}))list.unshift(inc);}
+  if(!list.length)return '<option value="">Sin deudas activas</option>';
+  return '<option value="">Elegí una deuda</option>'+list.map(function(d){return '<option value="'+d.id+'"'+(String(d.id)===String(selected)?' selected':'')+'>'+esc(d.name)+' · '+esc(fmt(d.balance))+(Number(d.balance)<=0.005?' (saldada)':'')+'</option>';}).join('');
+}
+function savingsSharedOptions(selected){
+  var list=(S.shared||[]).filter(function(a){return (a.concepts||[]).length;});
+  if(!list.length)return '<option value="">No hay cuentas compartidas con conceptos</option>';
+  return '<option value="">Sin vínculo</option>'+list.map(function(a){return '<option value="'+a.id+'"'+(String(a.id)===String(selected)?' selected':'')+'>'+esc(a.name)+'</option>';}).join('');
+}
+function sharedConceptOptions(sharedId,selected){
+  var a=sharedById(sharedId);var list=a?(a.concepts||[]):[];
+  if(!list.length)return '<option value="">Sin conceptos</option>';
+  return '<option value="">Elegí un concepto</option>'+list.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(selected)?' selected':'')+'>'+esc(c.name)+' · '+esc(fmt(c.amt))+'</option>';}).join('');
+}
+function updateTxDebtInfo(fillAmount){
+  var sel=$('txDebt'),bal=$('txDebtBalance'),sub=$('txDebtSub'),due=$('txDebtDue'),hint=$('txDebtHint');
+  if(!sel||!bal||!sub||!due||!hint)return;
+  var d=debtById(sel.value);
+  if(!d){
+    bal.textContent='—';sub.textContent='Elegí una deuda para ver el detalle.';due.textContent='';due.className='badge';hint.innerHTML='No tenés deudas activas. Podés cargarlas desde <b>Deudas</b>.';
+    return;
+  }
+  var mode=txDebtModeSelected();
+  var txId=activeDialog?activeDialog.getAttribute('data-tx-id'):'';
+  var oldTx=txId?S.tx.find(function(x){return String(x.id)===String(txId);}):null;
+  var oldLink=oldTx?txDebtLinked(oldTx):null;
+  var oldPay=oldLink&&String(oldLink.debt.id)===String(d.id)&&oldLink.payment?Number(oldLink.payment.amt)||0:0;
+  var available=roundMoney((Number(d.balance)||0)+oldPay);
+  var suggested=mode==='total'?available:mode==='cuota'?((Number(d.payment)||0)>0?Math.min(Number(d.payment)||0,available):available):null;
+  if(fillAmount&&suggested!=null&&suggested>0){var amtEl=$('txAmt');if(amtEl)amtEl.value=roundMoney(suggested);}
+  var info=debtDueInfo(d);
+  bal.textContent=fmt(d.balance);
+  sub.innerHTML='Saldo pendiente · Cuota '+(Number(d.payment)>0?esc(fmt(d.payment)):'—');
+  due.textContent=info.label;due.className='badge '+(info.cls==='paid'?'in':info.cls==='overdue'?'ga':info.cls==='warn'?'wa':'');
+  var raw=parseAmount($('txAmt')?$('txAmt').value:'');
+  var pay=isFinite(raw)&&raw>0?raw:0;
+  var after=Math.max(0,roundMoney(available-pay));
+  hint.innerHTML='El pago se descuenta del saldo de la deuda'+(mode==='cuota'&&d.due?' y adelanta el vencimiento un mes':'')+'. Saldo luego del pago: <b>'+esc(fmt(after))+'</b>.'+(oldPay>0?' El disponible incluye el pago que estás editando.':'');
+}
+function updateTxDebtUI(fillAmount){
+  var catSel=$('txCat'),wrap=$('txDebtWrap'),sel=$('txDebt');
+  if(!catSel||!wrap)return;
+  var c=catById(catSel.value);var show=isDebtCategory(c);
+  wrap.style.display=show?'':'none';
+  if(!show)return;
+  var subWrap=$('txSubWrap');if(subWrap)subWrap.style.display='none';
+  if(sel&&!sel.value&&activeDebts().length)sel.value=activeDebts()[0].id;
+  updateTxDebtInfo(fillAmount);
+}
+function onTxDebtChange(){
+  var seg=$('txDebtModeSeg');
+  if(seg)seg.querySelectorAll('button').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-mode')==='cuota');});
+  updateTxDebtUI(true);
+}
+function setTxDebtMode(mode){
+  var seg=$('txDebtModeSeg');if(!seg)return;
+  seg.querySelectorAll('button').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-mode')===mode);});
+  updateTxDebtUI(true);
+}
+function onTxSavingsSharedChange(){
+  var s=$('txSavingsShared'),c=$('txSavingsConcept');if(!s||!c)return;
+  c.innerHTML=sharedConceptOptions(s.value,'');updateTxSavingsHint();
+}
+function updateTxSavingsHint(){
+  var s=$('txSavingsShared'),c=$('txSavingsConcept'),hint=$('txSavingsHint');if(!hint)return;
+  var target=s&&c?sharedConceptTarget(s.value,c.value):null;
+  if(!target){hint.innerHTML='Elegí una cuenta y un concepto para sumar este ahorro a la parte compartida. Si no, solo se descuenta de tu cuenta.';return;}
+  var raw=parseAmount($('txAmt')?$('txAmt').value:'');var add=isFinite(raw)&&raw>0?raw:0;
+  hint.innerHTML='Se va a sumar <b>'+esc(fmt(add))+'</b> a <b>'+esc(target.concept.name)+'</b> de '+esc(target.account.name)+'. Monto actual del concepto: '+esc(fmt(target.concept.amt))+'.';
+}
+function updateTxSavingsUI(){
+  var wrap=$('txSavingsWrap');if(!wrap)return;
+  wrap.style.display=txTypeSelected()==='ahorro'?'':'none';
+  if(wrap.style.display!=='none')updateTxSavingsHint();
+}
+function onTxAmtInput(){updateTxDebtInfo(false);updateTxSavingsHint();}
 function openTxModal(id,forcedType,forcedCat){
   var t=id?S.tx.find(function(x){return x.id===id;}):null;
   var c=t?catById(t.cat):null;
@@ -2820,18 +3059,154 @@ function openTxModal(id,forcedType,forcedCat){
   var date=t?t.date:(state.cur===todayISO().slice(0,7)?todayISO():state.cur+'-01');
   var amt=t?t.amt:'';
   var note=t?t.note:'';
+  var debtLink=t?txDebtLinked(t):null;
+  var initialDebt=debtLink?debtLink.debt.id:(t&&t.debtId?t.debtId:(isDebtCategory(parentCat)&&activeDebts().length?activeDebts()[0].id:''));
+  var initialMode=debtLink&&debtLink.payment&&debtLink.payment.mode?debtLink.payment.mode:(debtLink?'cuota':'cuota');
+  if(['cuota','total','custom'].indexOf(initialMode)<0)initialMode='cuota';
+  var savLink=t?txSavingsLinked(t):null;
+  var initialSavShared=savLink?savLink.account.id:(t?t.savingsSharedId:'');
+  var initialSavConcept=savLink?savLink.concept.id:(t?t.savingsConceptId:'');
   var typeKeys=['ingreso','gasto','ahorro','inversion'];
-  var body='<div class="form-field"><span class="form-label">Tipo</span><div class="segmented type-seg" id="txTypeSeg">'+typeKeys.map(function(k){return '<button type="button" data-type="'+k+'" class="'+(k===type?'active':'')+'" onclick="setTxType(\''+k+'\')">'+ic(TIPO_ICON[k],13)+' '+TIPOS[k]+'</button>';}).join('')+'</div></div><div class="form-row"><label class="form-field"><span class="form-label">Fecha</span><input class="form-input" type="date" id="txDate" value="'+date+'"></label><label class="form-field"><span class="form-label">Monto (USD)</span><input class="form-input" inputmode="decimal" id="txAmt" placeholder="0,00" value="'+amt+'"></label></div><label class="form-field"><span class="form-label">Categoría</span><select class="form-select" id="txCat" onchange="onTxCatChange()">'+catOptions(type,selectedCat)+'</select></label><label class="form-field" id="txSubWrap" style="display:none"><span class="form-label">Subcategoría <span class="muted">(opcional)</span></span><select class="form-select" id="txSubcat"></select></label><label class="form-field"><span class="form-label">Cuenta <span class="muted">(opcional)</span></span><select class="form-select" id="txAccount">'+accountOptions(t?t.account:'')+'</select></label><div class="form-hint">'+(S.cue.length?'Si elegís una cuenta, su saldo se ajusta automáticamente: los ingresos suman y los gastos, ahorros e inversiones descuentan.':'Todavía no tenés cuentas. Creá una desde Cuentas para asociar tus movimientos.')+'</div><label class="form-field"><span class="form-label">Nota <span class="muted">(opcional)</span></span><input class="form-input" id="txNote" placeholder="Ej: sueldo de noviembre" value="'+esc(note)+'"></label><div class="form-error" id="formError"></div>';
-  openModal({title:t?'Editar movimiento':'Nuevo movimiento',sub:t?'Actualizá los datos del movimiento.':'Registrá un ingreso, gasto, ahorro o inversión en tu espacio.',body:body,footer:[{label:'Cancelar'},{label:t?'Guardar cambios':'Agregar movimiento',cls:'primary',onClick:function(dlg){saveTx(id,dlg);}}],onMount:function(){updateTxSubcat(selectedSub);}});
+  var debtHtml='<div class="form-field" id="txDebtWrap" style="display:none"><span class="form-label">Deuda a pagar</span><select class="form-select" id="txDebt" onchange="onTxDebtChange()">'+debtPayOptions(initialDebt,initialDebt)+'</select><div class="debt-pay-box"><div class="debt-pay-top"><div><div class="debt-pay-balance" id="txDebtBalance">—</div><div class="debt-pay-sub" id="txDebtSub">Elegí una deuda para ver el detalle.</div></div><span class="badge" id="txDebtDue"></span></div><div class="debt-pay-modes"><div class="segmented" id="txDebtModeSeg">'+['cuota','total','custom'].map(function(m){return '<button type="button" data-mode="'+m+'" class="'+(m===initialMode?'active':'')+'" onclick="setTxDebtMode(\''+m+'\')">'+(m==='cuota'?'Cuota':m==='total'?'Todo el saldo':'Otro monto')+'</button>';}).join('')+'</div></div><div class="form-hint" id="txDebtHint"></div></div></div>';
+  var savingsHtml='<div class="form-field" id="txSavingsWrap" style="display:none"><span class="form-label">Vincular a ahorro compartido <span class="muted">(opcional)</span></span><div class="form-row"><label class="form-field"><span class="form-label">Cuenta compartida</span><select class="form-select" id="txSavingsShared" onchange="onTxSavingsSharedChange()">'+savingsSharedOptions(initialSavShared)+'</select></label><label class="form-field"><span class="form-label">Concepto</span><select class="form-select" id="txSavingsConcept" onchange="updateTxSavingsHint()">'+sharedConceptOptions(initialSavShared,initialSavConcept)+'</select></label></div><div class="form-hint" id="txSavingsHint"></div></div>';
+  var body='<div class="form-field"><span class="form-label">Tipo</span><div class="segmented type-seg" id="txTypeSeg">'+typeKeys.map(function(k){return '<button type="button" data-type="'+k+'" class="'+(k===type?'active':'')+'" onclick="setTxType(\''+k+'\')">'+ic(TIPO_ICON[k],13)+' '+TIPOS[k]+'</button>';}).join('')+'</div></div>'
+    +'<div class="form-row"><label class="form-field"><span class="form-label">Fecha</span><input class="form-input" type="date" id="txDate" value="'+date+'"></label><label class="form-field"><span class="form-label">Monto (USD)</span><input class="form-input" inputmode="decimal" id="txAmt" placeholder="0,00" value="'+amt+'" oninput="onTxAmtInput()"></label></div>'
+    +'<label class="form-field"><span class="form-label">Categoría</span><select class="form-select" id="txCat" onchange="onTxCatChange()">'+catOptions(type,selectedCat)+'</select></label>'
+    +'<label class="form-field" id="txSubWrap" style="display:none"><span class="form-label">Subcategoría <span class="muted">(opcional)</span></span><select class="form-select" id="txSubcat"></select></label>'
+    +debtHtml
+    +'<label class="form-field"><span class="form-label">Cuenta <span class="muted">(opcional)</span></span><select class="form-select" id="txAccount">'+accountOptions(t?t.account:'')+'</select></label>'
+    +'<div class="form-hint">'+(S.cue.length?'Si elegís una cuenta, su saldo se ajusta automáticamente: los ingresos suman y los gastos, ahorros e inversiones descuentan.':'Todavía no tenés cuentas. Creá una desde Cuentas para asociar tus movimientos.')+'</div>'
+    +savingsHtml
+    +'<label class="form-field"><span class="form-label">Nota <span class="muted">(opcional)</span></span><input class="form-input" id="txNote" placeholder="Ej: sueldo de noviembre" value="'+esc(note)+'"></label>'
+    +'<div class="form-error" id="formError"></div>';
+  openModal({title:t?'Editar movimiento':'Nuevo movimiento',sub:t?'Actualizá los datos del movimiento.':'Registrá un ingreso, gasto, ahorro o inversión en tu espacio.',body:body,footer:[{label:'Cancelar'},{label:t?'Guardar cambios':'Agregar movimiento',cls:'primary',onClick:function(dlg){saveTx(id,dlg);}}],onMount:function(dlg){
+    dlg.setAttribute('data-tx-id',id||'');
+    updateTxSubcat(selectedSub);
+    updateTxDebtUI(!t);
+    updateTxSavingsUI();
+  }});
 }
-function saveTx(id,dlg){var seg=dlg.querySelector('#txTypeSeg button.active');var type=seg?seg.getAttribute('data-type'):'gasto';var date=dlg.querySelector('#txDate').value;var amt=parseAmount(dlg.querySelector('#txAmt').value);var catId=dlg.querySelector('#txCat').value;var subId=dlg.querySelector('#txSubcat')?dlg.querySelector('#txSubcat').value:'';var accId=dlg.querySelector('#txAccount')?dlg.querySelector('#txAccount').value:'';var note=dlg.querySelector('#txNote').value.trim();var c=catById(catId);if(!date){showFormError('Elegí una fecha.');return;}if(!(amt>0)){showFormError('Ingresá un monto mayor a 0.');return;}if(!c){showFormError('Elegí una categoría. Si no hay, creá una desde Categorías.');return;}if(c.type!==type){showFormError('La categoría no coincide con el tipo elegido.');return;}if(subId){var sub=catById(subId);if(!sub||sub.parent!==catId)subId='';}if(accId&&!accountById(accId))accId='';var old=id?S.tx.find(function(x){return x.id===id;}):null;if(id&&!old)return;if(old&&old.account)adjustAccount(old.account,-txAccountEffect(old));var t=old||{id:uid()};t.date=date;t.cat=catId;t.subcat=subId;t.amt=amt;t.note=note;t.account=accId;if(!old)S.tx.push(t);if(accId)adjustAccount(accId,txAccountEffect(t));state.cur=monthOf(date);save();closeModal(dlg);if(['ingresos','gastos','ahorros','inversiones'].indexOf(state.tab)>-1&&state.tab!==TIPO_PAGE[c.type])state.tab=TIPO_PAGE[c.type];render();toast(id?'Movimiento actualizado':'Movimiento agregado','success');}
-function deleteTx(id){var t=S.tx.find(function(x){return x.id===id;});if(!t)return;var c=catById(t.cat)||{name:'Sin categoría'};confirmAction('Eliminar movimiento','¿Querés eliminar <b>'+esc(t.note||c.name)+'</b> por <b>'+esc(fmt(t.amt))+'</b>? Esta acción no se puede deshacer.','Eliminar',function(){if(t.account)adjustAccount(t.account,-txAccountEffect(t));S.tx=S.tx.filter(function(x){return x.id!==id;});save();render();toast('Movimiento eliminado');},true,'trash');}
+function saveTx(id,dlg){
+  var seg=dlg.querySelector('#txTypeSeg button.active');
+  var type=seg?seg.getAttribute('data-type'):'gasto';
+  var date=dlg.querySelector('#txDate').value;
+  var amt=parseAmount(dlg.querySelector('#txAmt').value);
+  var catId=dlg.querySelector('#txCat').value;
+  var subId=dlg.querySelector('#txSubcat')?dlg.querySelector('#txSubcat').value:'';
+  var accId=dlg.querySelector('#txAccount')?dlg.querySelector('#txAccount').value:'';
+  var note=dlg.querySelector('#txNote').value.trim();
+  var debtId=$('txDebt')?$('txDebt').value:'';
+  var debtMode=txDebtModeSelected();
+  var savShared=$('txSavingsShared')?$('txSavingsShared').value:'';
+  var savConcept=$('txSavingsConcept')?$('txSavingsConcept').value:'';
+  var c=catById(catId);
+  if(!date){showFormError('Elegí una fecha.');return;}
+  if(!(amt>0)){showFormError('Ingresá un monto mayor a 0.');return;}
+  if(!c){showFormError('Elegí una categoría. Si no hay, creá una desde Categorías.');return;}
+  if(c.type!==type){showFormError('La categoría no coincide con el tipo elegido.');return;}
+  if(subId){var sub=catById(subId);if(!sub||sub.parent!==catId)subId='';}
+  if(accId&&!accountById(accId))accId='';
+  var old=id?S.tx.find(function(x){return x.id===id;}):null;
+  if(id&&!old)return;
+  var oldDebtLink=old?txDebtLinked(old):null;
+  var oldPayWasLast=false;
+  if(oldDebtLink&&oldDebtLink.payment){var oldPays=oldDebtLink.debt.payments||[];oldPayWasLast=!!oldPays.length&&String(oldPays[oldPays.length-1].id)===String(oldDebtLink.payment.id);}
+  var isDebt=isDebtCategory(c);
+  var debt=null;
+  if(isDebt){
+    debt=debtById(debtId);
+    if(!debt){showFormError('Elegí la deuda que querés pagar.');return;}
+    var oldPayAmt=oldDebtLink&&String(oldDebtLink.debt.id)===String(debt.id)&&oldDebtLink.payment?Number(oldDebtLink.payment.amt)||0:0;
+    var available=roundMoney((Number(debt.balance)||0)+oldPayAmt);
+    if(available<=0.005){showFormError('Esa deuda ya está saldada.');return;}
+    if(amt>available+0.005){showFormError('El pago no puede superar el saldo pendiente ('+fmt(available)+').');return;}
+  }
+  var savingsTarget=null;
+  if(type==='ahorro'){
+    if(savShared&&!savConcept){showFormError('Elegí un concepto del ahorro compartido o poné Sin vínculo.');return;}
+    if(savShared&&savConcept){
+      savingsTarget=sharedConceptTarget(savShared,savConcept);
+      if(!savingsTarget){showFormError('Ese concepto compartido ya no está disponible.');return;}
+    }
+  }else{savShared='';savConcept='';}
+  if(old){
+    if(old.account)adjustAccount(old.account,-txAccountEffect(old));
+    revertTxDebt(old);
+    revertTxSavings(old);
+  }
+  var t=old||{id:uid()};
+  t.date=date;t.cat=catId;t.subcat=subId;t.amt=amt;t.note=note;t.account=accId;
+  t.debtId='';t.debtPaymentId='';t.savingsSharedId='';t.savingsConceptId='';
+  if(!old)S.tx.push(t);
+  if(accId)adjustAccount(accId,txAccountEffect(t));
+  if(isDebt&&debt)applyTxDebt(t,debt,date,note,debtMode,amt,!!(oldDebtLink&&String(oldDebtLink.debt.id)===String(debt.id)&&oldDebtLink.payment&&!oldPayWasLast));
+  if(savingsTarget){
+    t.savingsSharedId=savingsTarget.account.id;
+    t.savingsConceptId=savingsTarget.concept.id;
+    adjustSharedConcept(t.savingsSharedId,t.savingsConceptId,amt);
+  }
+  syncTxSharedMirror(t);
+  state.cur=monthOf(date);
+  save();closeModal(dlg);
+  if(['ingresos','gastos','ahorros','inversiones'].indexOf(state.tab)>-1&&state.tab!==TIPO_PAGE[c.type])state.tab=TIPO_PAGE[c.type];
+  render();
+  toast(id?'Movimiento actualizado':(isDebt&&debt?'Pago de deuda registrado':'Movimiento agregado'),'success');
+}
+function deleteTx(id){
+  var t=S.tx.find(function(x){return x.id===id;});if(!t)return;
+  var c=catById(t.cat)||{name:'Sin categoría'};
+  var debtLink=txDebtLinked(t);
+  var savLink=txSavingsLinked(t);
+  var extra='';
+  if(debtLink&&debtLink.payment)extra+=' Se va a reponer <b>'+esc(fmt(debtLink.payment.amt))+'</b> al saldo de '+esc(debtLink.debt.name)+'.';
+  if(savLink)extra+=' Se va a quitar de <b>'+esc(savLink.concept.name)+'</b> en '+esc(savLink.account.name)+'.';
+  confirmAction('Eliminar movimiento','¿Querés eliminar <b>'+esc(t.note||c.name)+'</b> por <b>'+esc(fmt(t.amt))+'</b>?'+extra+' Esta acción no se puede deshacer.','Eliminar',function(){
+    if(t.account)adjustAccount(t.account,-txAccountEffect(t));
+    revertTxDebt(t);
+    revertTxSavings(t);
+    removeAutoMoves('tx',t.id);
+    S.tx=S.tx.filter(function(x){return x.id!==id;});
+    save();render();toast('Movimiento eliminado');
+  },true,'trash');
+}
+function unlinkSavingsTx(id){
+  var t=S.tx.find(function(x){return x.id===id;});if(!t)return;
+  var link=txSavingsLinked(t);
+  if(!link){toast('Este movimiento no está vinculado a un ahorro compartido','error');return;}
+  confirmAction('Desvincular ahorro','Se va a quitar <b>'+esc(fmt(t.amt))+'</b> de <b>'+esc(link.concept.name)+'</b> en '+esc(link.account.name)+'. El movimiento va a seguir existiendo en tus ahorros.','Desvincular',function(){
+    adjustSharedConcept(link.account.id,link.concept.id,-(Number(t.amt)||0));
+    t.savingsSharedId='';t.savingsConceptId='';
+    syncTxSharedMirror(t);
+    save();render();toast('Ahorro desvinculado');
+  },false,'link');
+}
 function setFilter(type,key,val){if(!state.filters[type])state.filters[type]={q:'',cat:'all',sort:'date'};state.filters[type][key]=val;var tipo=type==='ingresos'?'ingreso':type==='gastos'?'gasto':type==='ahorros'?'ahorro':type==='inversiones'?'inversion':type;var list=$('txList');if(list)list.innerHTML=txListHTML(tipo);var sum=$('txSummary');if(sum)sum.innerHTML=txSummaryHTML(tipo);}
 function clearFilters(type){state.filters[type]={q:'',cat:'all',sort:'date'};render();}
 function filterCat(id){state.tab='gastos';if(!state.filters.gastos)state.filters.gastos={q:'',cat:'all',sort:'date'};state.filters.gastos.cat='c:'+id;render();var el=$('txList');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 
 function openSharedModal(id){var a=id?S.shared.find(function(x){return x.id===id;}):null;var body='<label class="form-field"><span class="form-label">Nombre de la cuenta</span><input class="form-input" id="sharedName" placeholder="Ej: Cuenta con mamá, viaje con amigos…" value="'+esc(a?a.name:'')+'"></label><label class="form-field"><span class="form-label">Nota <span class="muted">(opcional)</span></span><textarea class="form-input" id="sharedNote" placeholder="Para qué se usa esta cuenta…">'+esc(a?a.note:'')+'</textarea></label><div class="form-hint">Después de crearla, agregá a las personas y registrá los aportes de cada una.</div><div class="form-error" id="formError"></div>';openModal({title:a?'Editar cuenta compartida':'Nueva cuenta compartida',sub:'Llevá el total y el reparto entre las personas.',body:body,footer:[{label:'Cancelar'},{label:a?'Guardar cambios':'Crear cuenta',cls:'primary',onClick:function(dlg){var name=dlg.querySelector('#sharedName').value.trim();var note=dlg.querySelector('#sharedNote').value.trim();if(!name){showFormError('Ponele un nombre a la cuenta.');return;}if(a){a.name=name;a.note=note;}else{var n=newSharedAccount(name);n.note=note;S.shared.push(n);state.sharedSel=n.id;state.sharedFilter='all';}save();closeModal(dlg);render();toast(a?'Cuenta actualizada':'Cuenta compartida creada','success');}}]});}
-function deleteShared(id){var a=S.shared.find(function(x){return x.id===id;});if(!a)return;var extra=(a.concepts||[]).length;confirmAction('Eliminar cuenta compartida','Se va a eliminar <b>'+esc(a.name)+'</b> con sus '+a.people.length+' personas, '+a.moves.length+' movimientos'+(extra?' y '+extra+' conceptos':'')+'. Esta acción no se puede deshacer.','Eliminar cuenta',function(){S.shared=S.shared.filter(function(x){return x.id!==id;});state.sharedSel=S.shared.length?S.shared[0].id:null;state.sharedFilter='all';save();render();toast('Cuenta compartida eliminada');},true,'trash');}
+function deleteShared(id){
+  var a=S.shared.find(function(x){return x.id===id;});if(!a)return;
+  var extra=(a.concepts||[]).length;
+  var linkedAccounts=(S.cue||[]).filter(function(x){return String(x.linkedSharedId)===String(id);}).length;
+  var linkedTx=S.tx.filter(function(t){return String(t.savingsSharedId)===String(id);}).length;
+  var note=linkedAccounts?' Se van a desvincular '+linkedAccounts+' cuenta'+(linkedAccounts===1?'':'s')+' principal'+(linkedAccounts===1?'':'es')+'.':'';
+  if(linkedTx)note+=' Se van a desvincular '+linkedTx+' movimiento'+(linkedTx===1?'':'s')+' de ahorro.';
+  confirmAction('Eliminar cuenta compartida','Se va a eliminar <b>'+esc(a.name)+'</b> con sus '+a.people.length+' personas, '+a.moves.length+' movimientos'+(extra?' y '+extra+' conceptos':'')+'.'+note+' Esta acción no se puede deshacer.','Eliminar cuenta',function(){
+    (S.cue||[]).forEach(function(x){if(String(x.linkedSharedId)===String(id)){x.linkedSharedId='';x.linkedPersonId='';}});
+    (a.moves||[]).forEach(function(m){if(!m.auto)moveAccountRevert(m);});
+    S.tx.forEach(function(t){
+      if(String(t.savingsSharedId)===String(id)){
+        t.savingsSharedId='';t.savingsConceptId='';
+        syncTxSharedMirror(t);
+      }
+    });
+    S.shared=S.shared.filter(function(x){return x.id!==id;});
+    state.sharedSel=S.shared.length?S.shared[0].id:null;
+    state.sharedFilter='all';
+    save();render();toast('Cuenta compartida eliminada');
+  },true,'trash');
+}
 function selectShared(id){state.sharedSel=id;state.sharedFilter='all';render();}
 function openShared(id){state.sharedSel=id;state.tab='compartida';render();}
 function setSharedFilter(v){state.sharedFilter=v;var a=selectedShared();var el=$('sharedMoves');if(a&&el)el.innerHTML=sharedMoveListHTML(a);}
@@ -2893,7 +3268,18 @@ function saveConcept(id,dlg){
 function deleteConcept(id){
   var a=selectedShared();if(!a)return;
   var c=a.concepts.find(function(x){return x.id===id;});if(!c)return;
-  confirmAction('Eliminar concepto','¿Querés eliminar <b>'+esc(c.name)+'</b> por <b>'+esc(fmt(c.amt))+'</b>?','Eliminar',function(){a.concepts=a.concepts.filter(function(x){return x.id!==id;});save();render();toast('Concepto eliminado');},true,'trash');
+  var linkedTx=S.tx.filter(function(t){return String(t.savingsSharedId)===String(a.id)&&String(t.savingsConceptId)===String(id);}).length;
+  var extra=linkedTx?' Se van a desvincular '+linkedTx+' movimiento'+(linkedTx===1?'':'s')+' de ahorro.':'';
+  confirmAction('Eliminar concepto','¿Querés eliminar <b>'+esc(c.name)+'</b> por <b>'+esc(fmt(c.amt))+'</b>?'+extra,'Eliminar',function(){
+    a.concepts=a.concepts.filter(function(x){return x.id!==id;});
+    S.tx.forEach(function(t){
+      if(String(t.savingsSharedId)===String(a.id)&&String(t.savingsConceptId)===String(id)){
+        t.savingsSharedId='';t.savingsConceptId='';
+        syncTxSharedMirror(t);
+      }
+    });
+    save();render();toast('Concepto eliminado');
+  },true,'trash');
 }
 function renameSharedSection(name){
   var a=selectedShared();if(!a)return;
@@ -2926,31 +3312,97 @@ function deletePerson(id){
   var p=a.people.find(function(x){return x.id===id;});if(!p)return;
   var count=a.moves.filter(function(m){return m.personId===id;}).length;
   var owned=(a.concepts||[]).filter(function(c){return String(c.owner)===String(id);}).length;
+  var linkedAccounts=(S.cue||[]).filter(function(x){return String(x.linkedSharedId)===String(a.id)&&String(x.linkedPersonId)===String(id);}).length;
   var extra='';
   if(count)extra+=' y sus <b>'+count+' movimiento'+(count===1?'':'s')+'</b>';
   if(owned)extra+='. Sus <b>'+owned+' concepto'+(owned===1?'':'s')+'</b> quedarán sin dueño';
+  if(linkedAccounts)extra+='. Se van a desvincular <b>'+linkedAccounts+'</b> cuenta'+(linkedAccounts===1?'':'s')+' principal'+(linkedAccounts===1?'':'es');
   confirmAction('Eliminar persona','Se va a eliminar a <b>'+esc(p.name)+'</b>'+extra+'. Esta acción no se puede deshacer.','Eliminar persona',function(){
     a.people=a.people.filter(function(x){return x.id!==id;});
+    a.moves.forEach(function(m){if(m.personId===id&&!m.auto)moveAccountRevert(m);});
     a.moves=a.moves.filter(function(m){return m.personId!==id;});
     (a.concepts||[]).forEach(function(c){if(String(c.owner)===String(id))c.owner='';});
+    (S.cue||[]).forEach(function(x){if(String(x.linkedSharedId)===String(a.id)&&String(x.linkedPersonId)===String(id)){x.linkedSharedId='';x.linkedPersonId='';}});
     if(state.sharedFilter===id)state.sharedFilter='all';
     save();render();toast('Persona eliminada');
   },true,'trash');
 }
 function moveAvailable(a,personId,excludeId){var dep=0,wit=0;a.moves.forEach(function(m){if(m.personId===personId&&m.id!==excludeId){if(m.type==='aporte')dep+=m.amt;else wit+=m.amt;}});return dep-wit;}
-function updateMoveHint(){clearOverdraftConfirm();var a=selectedShared();if(!a)return;var sel=$('movePerson');var hint=$('moveHint');if(!sel||!hint)return;var p=a.people.find(function(x){return x.id===sel.value;});if(!p){hint.textContent='';return;}var exclude=activeDialog?activeDialog.getAttribute('data-move-id'):'';var av=moveAvailable(a,p.id,exclude);var seg=$('moveTypeSeg button.active');var type=seg?seg.getAttribute('data-type'):'aporte';hint.innerHTML='Disponible de <b>'+esc(p.name)+'</b>: <b>'+esc(fmt(av))+'</b>'+(type==='retiro'&&av<=0?' · el retiro puede dejar saldo negativo':'');}
+function updateMoveHint(){clearOverdraftConfirm();var a=selectedShared();if(!a)return;var sel=$('movePerson');var hint=$('moveHint');if(!sel||!hint)return;var p=a.people.find(function(x){return x.id===sel.value;});if(!p){hint.textContent='';return;}var exclude=activeDialog?activeDialog.getAttribute('data-move-id'):'';var av=moveAvailable(a,p.id,exclude);var segWrap=$('moveTypeSeg');var seg=segWrap?segWrap.querySelector('button.active'):null;var type=seg?seg.getAttribute('data-type'):'aporte';var link=linkedAccountForPerson(a.id,p.id);var raw=$('moveAmt')?parseAmount($('moveAmt').value):NaN;var amt=isFinite(raw)&&raw>0?raw:0;var linkTxt='';if(link){var effect=(type==='aporte'?-1:1)*amt;linkTxt=' · Cuenta <b>'+esc(link.name)+'</b>: '+esc(fmt(link.amt))+' → <b>'+esc(fmt(roundMoney(link.amt+effect)))+'</b>';}hint.innerHTML='Disponible de <b>'+esc(p.name)+'</b>: <b>'+esc(fmt(av))+'</b>'+(type==='retiro'&&av<=0?' · el retiro puede dejar saldo negativo':'')+linkTxt;}
 function setMoveType(type){var seg=$('moveTypeSeg');if(!seg)return;seg.querySelectorAll('button').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-type')===type);});updateMoveHint();}
-function openMoveModal(id){var a=selectedShared();if(!a){toast('Primero creá una cuenta compartida','error');return;}if(!a.people.length){toast('Agregá una persona antes de registrar movimientos','error');return;}var m=id?a.moves.find(function(x){return x.id===id;}):null;var pid=m?m.personId:a.people[0].id;var type=m?m.type:'aporte';var date=m?m.date:todayISO();var amt=m?m.amt:'';var note=m?m.note:'';var body='<div class="form-row"><label class="form-field"><span class="form-label">Persona</span><select class="form-select" id="movePerson" onchange="updateMoveHint()">'+a.people.map(function(p){return '<option value="'+p.id+'"'+(p.id===pid?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label><div class="form-field"><span class="form-label">Tipo</span><div class="segmented type-seg" id="moveTypeSeg"><button type="button" data-type="aporte" class="'+(type==='aporte'?'active':'')+'" onclick="setMoveType(\'aporte\')">'+ic('arrowDownLeft',13)+' Aporte</button><button type="button" data-type="retiro" class="'+(type==='retiro'?'active':'')+'" onclick="setMoveType(\'retiro\')">'+ic('arrowUpRight',13)+' Retiro</button></div></div></div><div class="form-row"><label class="form-field"><span class="form-label">Fecha</span><input class="form-input" type="date" id="moveDate" value="'+date+'"></label><label class="form-field"><span class="form-label">Monto (USD)</span><input class="form-input" inputmode="decimal" id="moveAmt" placeholder="0,00" value="'+amt+'"></label></div><label class="form-field"><span class="form-label">Nota <span class="muted">(opcional)</span></span><input class="form-input" id="moveNote" placeholder="Ej: aporte de noviembre, retiro para compras…" value="'+esc(note)+'"></label><div class="form-hint" id="moveHint"></div><div class="form-error" id="formError"></div>';openModal({title:m?'Editar movimiento':'Nuevo aporte o retiro',sub:'Registrá cuánto puso o retiró cada persona.',body:body,footer:[{label:'Cancelar'},{label:m?'Guardar cambios':'Registrar',cls:'primary',onClick:function(dlg){saveMove(id,dlg);}}],onMount:function(dlg){dlg.setAttribute('data-move-id',id||'');updateMoveHint();dlg.addEventListener('input',clearOverdraftConfirm);}});}
+function openMoveModal(id){var a=selectedShared();if(!a){toast('Primero creá una cuenta compartida','error');return;}if(!a.people.length){toast('Agregá una persona antes de registrar movimientos','error');return;}var m=id?a.moves.find(function(x){return x.id===id;}):null;if(m&&m.auto){toast('Este movimiento se genera automáticamente desde la cuenta vinculada. Editá el movimiento original.','error');return;}var pid=m?m.personId:a.people[0].id;var type=m?m.type:'aporte';var date=m?m.date:todayISO();var amt=m?m.amt:'';var note=m?m.note:'';var body='<div class="form-row"><label class="form-field"><span class="form-label">Persona</span><select class="form-select" id="movePerson" onchange="updateMoveHint()">'+a.people.map(function(p){return '<option value="'+p.id+'"'+(p.id===pid?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label><div class="form-field"><span class="form-label">Tipo</span><div class="segmented type-seg" id="moveTypeSeg"><button type="button" data-type="aporte" class="'+(type==='aporte'?'active':'')+'" onclick="setMoveType(\'aporte\')">'+ic('arrowDownLeft',13)+' Aporte</button><button type="button" data-type="retiro" class="'+(type==='retiro'?'active':'')+'" onclick="setMoveType(\'retiro\')">'+ic('arrowUpRight',13)+' Retiro</button></div></div></div><div class="form-row"><label class="form-field"><span class="form-label">Fecha</span><input class="form-input" type="date" id="moveDate" value="'+date+'"></label><label class="form-field"><span class="form-label">Monto (USD)</span><input class="form-input" inputmode="decimal" id="moveAmt" placeholder="0,00" value="'+amt+'"></label></div><label class="form-field"><span class="form-label">Nota <span class="muted">(opcional)</span></span><input class="form-input" id="moveNote" placeholder="Ej: aporte de noviembre, retiro para compras…" value="'+esc(note)+'"></label><div class="form-hint" id="moveHint"></div><div class="form-error" id="formError"></div>';openModal({title:m?'Editar movimiento':'Nuevo aporte o retiro',sub:'Registrá cuánto puso o retiró cada persona.',body:body,footer:[{label:'Cancelar'},{label:m?'Guardar cambios':'Registrar',cls:'primary',onClick:function(dlg){saveMove(id,dlg);}}],onMount:function(dlg){dlg.setAttribute('data-move-id',id||'');updateMoveHint();dlg.addEventListener('input',updateMoveHint);}});}
 function clearOverdraftConfirm(){var w=document.getElementById('overdraftConfirm');if(w)w.remove();if(activeDialog){var f=activeDialog.querySelector('.modal-foot');if(f)f.style.display='';}}
-function commitMove(a,id,pid,type,date,amt,note,dlg){if(id){var m=a.moves.find(function(x){return x.id===id;});if(m){m.personId=pid;m.type=type;m.date=date;m.amt=amt;m.note=note;}}else{a.moves.push({id:uid(),date:date,personId:pid,type:type,amt:amt,note:note});}save();closeModal(dlg);render();toast(id?'Movimiento actualizado':'Movimiento registrado','success');}
+function commitMove(a,id,pid,type,date,amt,note,dlg){
+  var m=id?a.moves.find(function(x){return x.id===id;}):null;
+  if(id&&!m)return;
+  if(m&&m.auto){toast('Este movimiento es automático y se gestiona desde el movimiento original.','error');return;}
+  if(m){
+    moveAccountRevert(m);
+    m.personId=pid;m.type=type;m.date=date;m.amt=amt;m.note=note;
+  }else{
+    m={id:uid(),date:date,personId:pid,type:type,amt:amt,note:note,accountApplied:''};
+    a.moves.push(m);
+  }
+  moveAccountApply(a,m);
+  save();closeModal(dlg);render();toast(id?'Movimiento actualizado':'Movimiento registrado','success');
+}
 function askOverdraft(a,p,id,pid,type,date,amt,note,av,dlg){var wrap=document.createElement('div');wrap.id='overdraftConfirm';wrap.className='form-warn';wrap.innerHTML='<div class="form-warn-text">El retiro de <b>'+esc(fmt(amt))+'</b> supera el disponible de <b>'+esc(p.name)+'</b> ('+esc(fmt(av))+'). Su saldo va a quedar en <b>'+esc(fmt(av-amt))+'</b>. ¿Querés registrarlo igual?</div><div class="form-warn-actions"><button type="button" class="btn sm" data-warn-cancel>Cancelar</button><button type="button" class="btn sm danger" data-warn-confirm>Sí, registrar retiro</button></div>';dlg.querySelector('.modal-body').appendChild(wrap);var foot=dlg.querySelector('.modal-foot');if(foot)foot.style.display='none';wrap.querySelector('[data-warn-cancel]').addEventListener('click',function(){clearOverdraftConfirm();});wrap.querySelector('[data-warn-confirm]').addEventListener('click',function(){commitMove(a,id,pid,type,date,amt,note,dlg);});wrap.scrollIntoView({block:'nearest'});}
 function saveMove(id,dlg){var a=selectedShared();if(!a)return;var pid=dlg.querySelector('#movePerson').value;var seg=dlg.querySelector('#moveTypeSeg button.active');var type=seg?seg.getAttribute('data-type'):'aporte';var date=dlg.querySelector('#moveDate').value;var amt=parseAmount(dlg.querySelector('#moveAmt').value);var note=dlg.querySelector('#moveNote').value.trim();var p=a.people.find(function(x){return x.id===pid;});if(!p){showFormError('Elegí una persona.');return;}if(!date){showFormError('Elegí una fecha.');return;}if(!(amt>0)){showFormError('Ingresá un monto mayor a 0.');return;}clearOverdraftConfirm();if(type==='retiro'){var av=moveAvailable(a,pid,id);if(amt>av+0.0001){askOverdraft(a,p,id,pid,type,date,amt,note,av,dlg);return;}}commitMove(a,id,pid,type,date,amt,note,dlg);}
-function deleteMove(id){var a=selectedShared();if(!a)return;var m=a.moves.find(function(x){return x.id===id;});if(!m)return;var p=a.people.find(function(x){return x.id===m.personId;})||{name:'Persona'};confirmAction('Eliminar movimiento','¿Querés eliminar el '+(m.type==='aporte'?'aporte':'retiro')+' de <b>'+esc(p.name)+'</b> por <b>'+esc(fmt(m.amt))+'</b>?','Eliminar',function(){a.moves=a.moves.filter(function(x){return x.id!==id;});save();render();toast('Movimiento eliminado');},true,'trash');}
+function deleteMove(id){
+  var a=selectedShared();if(!a)return;
+  var m=a.moves.find(function(x){return x.id===id;});if(!m)return;
+  if(m.auto){toast('Este movimiento es automático y se gestiona desde el movimiento original.','error');return;}
+  var p=a.people.find(function(x){return x.id===m.personId;})||{name:'Persona'};
+  confirmAction('Eliminar movimiento','¿Querés eliminar el '+(m.type==='aporte'?'aporte':'retiro')+' de <b>'+esc(p.name)+'</b> por <b>'+esc(fmt(m.amt))+'</b>?','Eliminar',function(){
+    moveAccountRevert(m);
+    a.moves=a.moves.filter(function(x){return x.id!==id;});
+    save();render();toast('Movimiento eliminado');
+  },true,'trash');
+}
 
-function openAccountModal(id){var a=id?accountById(id):null;var type=a?a.type:'banco';var body='<label class="form-field"><span class="form-label">Nombre</span><input class="form-input" id="accName" placeholder="Ej: Banco, Mercado Pago, Binance…" value="'+esc(a?a.name:'')+'"></label><div class="form-row"><label class="form-field"><span class="form-label">Tipo</span><select class="form-select" id="accType">'+Object.keys(CUE_TYPES).map(function(k){return '<option value="'+k+'"'+(k===type?' selected':'')+'>'+CUE_TYPES[k].label+'</option>';}).join('')+'</select></label><label class="form-field"><span class="form-label">Saldo (USD)</span><input class="form-input" inputmode="decimal" id="accAmt" placeholder="0,00" value="'+(a?a.amt:'')+'"></label></div><div class="form-hint">El saldo se ajusta con los movimientos asociados. También podés editarlo a mano cuando quieras.</div><div class="form-error" id="formError"></div>';openModal({title:a?'Editar cuenta':'Nueva cuenta',sub:'Guardá tus saldos y billeteras.',body:body,footer:[{label:'Cancelar'},{label:a?'Guardar cambios':'Agregar cuenta',cls:'primary',onClick:function(dlg){var name=dlg.querySelector('#accName').value.trim();var amt=parseAmount(dlg.querySelector('#accAmt').value);var type=dlg.querySelector('#accType').value;if(!name){showFormError('Ponele un nombre a la cuenta.');return;}if(isNaN(amt)){showFormError('Ingresá un saldo válido.');return;}if(a){a.name=name;a.amt=amt;a.type=type;}else{S.cue.push({id:uid(),name:name,amt:amt,type:type});}save();closeModal(dlg);render();toast(a?'Cuenta actualizada':'Cuenta agregada','success');}}]});}
+function openAccountModal(id){
+  var a=id?accountById(id):null;
+  var type=a?a.type:'banco';
+  var linkValue=a&&a.linkedSharedId&&a.linkedPersonId?a.linkedSharedId+'|'+a.linkedPersonId:'';
+  var linkGroups=(S.shared||[]).filter(function(x){return x.people&&x.people.length;}).map(function(x){
+    return '<optgroup label="'+esc(x.name)+'">'+x.people.map(function(p){
+      var val=x.id+'|'+p.id;
+      return '<option value="'+esc(val)+'"'+(val===linkValue?' selected':'')+'>'+esc(p.name)+(p.me?' (vos)':'')+'</option>';
+    }).join('')+'</optgroup>';
+  }).join('');
+  var linkOpts=linkGroups?'<option value="">Sin vínculo</option>'+linkGroups:'<option value="">Sin personas en cuentas compartidas</option>';
+  var body='<label class="form-field"><span class="form-label">Nombre</span><input class="form-input" id="accName" placeholder="Ej: Banco, Mercado Pago, Binance…" value="'+esc(a?a.name:'')+'"></label>'
+    +'<div class="form-row"><label class="form-field"><span class="form-label">Tipo</span><select class="form-select" id="accType">'+Object.keys(CUE_TYPES).map(function(k){return '<option value="'+k+'"'+(k===type?' selected':'')+'>'+CUE_TYPES[k].label+'</option>';}).join('')+'</select></label><label class="form-field"><span class="form-label">Saldo (USD)</span><input class="form-input" inputmode="decimal" id="accAmt" placeholder="0,00" value="'+(a?a.amt:'')+'"></label></div>'
+    +'<div class="form-hint">El saldo se ajusta con los movimientos asociados. También podés editarlo a mano cuando quieras.</div>'
+    +'<label class="form-field"><span class="form-label">Vincular a cuenta compartida <span class="muted">(opcional)</span></span><select class="form-select" id="accSharedLink"'+(linkGroups?'':' disabled')+'>'+linkOpts+'</select></label>'
+    +'<div class="form-hint">'+(linkGroups?'Elegí la persona cuya parte querés conectar. Sus aportes y retiros moverán esta cuenta, y los movimientos de esta cuenta se reflejarán en su parte. El vínculo se aplica desde ahora y no cambia saldos existentes.':'Creá una cuenta compartida con personas para poder vincular una cuenta principal.')+'</div>'
+    +'<div class="form-error" id="formError"></div>';
+  openModal({title:a?'Editar cuenta':'Nueva cuenta',sub:'Guardá tus saldos y billeteras.',body:body,footer:[{label:'Cancelar'},{label:a?'Guardar cambios':'Agregar cuenta',cls:'primary',onClick:function(dlg){
+    var name=dlg.querySelector('#accName').value.trim();
+    var amt=parseAmount(dlg.querySelector('#accAmt').value);
+    var type=dlg.querySelector('#accType').value;
+    var linkEl=dlg.querySelector('#accSharedLink');
+    var linkVal=linkEl?linkEl.value:'';
+    var link=linkVal?linkVal.split('|'):[];
+    var sharedId=link.length===2?link[0]:'';
+    var personId=link.length===2?link[1]:'';
+    if(!name){showFormError('Ponele un nombre a la cuenta.');return;}
+    if(isNaN(amt)){showFormError('Ingresá un saldo válido.');return;}
+    if(sharedId&&personId){
+      var sa=sharedById(sharedId),person=sharedPersonById(sa,personId);
+      if(!sa||!person){showFormError('Ese vínculo ya no está disponible.');return;}
+      var dup=S.cue.find(function(x){return x.id!==(a?a.id:'')&&String(x.linkedSharedId)===String(sharedId)&&String(x.linkedPersonId)===String(personId);});
+      if(dup){showFormError('Esa persona ya está vinculada a la cuenta '+dup.name+'. Desvinculala primero.');return;}
+    }
+    if(a){a.name=name;a.amt=amt;a.type=type;a.linkedSharedId=sharedId;a.linkedPersonId=personId;}
+    else{S.cue.push({id:uid(),name:name,amt:amt,type:type,linkedSharedId:sharedId,linkedPersonId:personId});}
+    save();closeModal(dlg);render();toast(a?'Cuenta actualizada':'Cuenta agregada','success');
+  }}]});
+}
 function deleteAccount(id){
   var a=accountById(id);if(!a)return;
-  var linked=S.tx.filter(function(t){return String(t.account)===String(id);}).length;
+  var affected=S.tx.filter(function(t){return String(t.account)===String(id);});
+  var linked=affected.length;
   var trs=(S.transfers||[]).filter(function(x){return String(x.from)===String(id)||String(x.to)===String(id);});
   var extra=linked?' Los '+linked+' movimiento'+(linked===1?'':'s')+' asociado'+(linked===1?'':'s')+' quedarán sin cuenta.':'';
   if(trs.length)extra+=' Se eliminarán '+trs.length+' transferencia'+(trs.length===1?'':'s')+' y se revertirán en la otra cuenta.';
@@ -2959,9 +3411,11 @@ function deleteAccount(id){
     trs.forEach(function(x){
       if(String(x.from)===String(id))adjustAccount(x.to,-x.amt);
       else adjustAccount(x.from,x.amt);
+      removeAutoMoves('transfer',x.id);
     });
-    S.tx.forEach(function(t){if(String(t.account)===String(id))t.account='';});
+    affected.forEach(function(t){t.account='';syncTxSharedMirror(t);});
     S.transfers=(S.transfers||[]).filter(function(x){return String(x.from)!==String(id)&&String(x.to)!==String(id);});
+    (S.shared||[]).forEach(function(sa){(sa.moves||[]).forEach(function(m){if(String(m.accountApplied)===String(id))m.accountApplied='';});});
     S.cue=S.cue.filter(function(x){return x.id!==id;});
     save();render();toast('Cuenta eliminada');
   },true,'trash');
@@ -3013,7 +3467,7 @@ function openDebtPaymentModal(id){
     +'<div class="form-row" style="margin-top:12px"><label class="form-field"><span class="form-label">Monto (USD)</span><input class="form-input" inputmode="decimal" id="debtPayAmt" placeholder="0,00" value="'+amount+'"></label><label class="form-field"><span class="form-label">Fecha</span><input class="form-input" type="date" id="debtPayDate" value="'+todayISO()+'"></label></div>'
     +'<label class="form-field"><span class="form-label">Nota <span class="muted">(opcional)</span></span><input class="form-input" id="debtPayNote" placeholder="Ej: pago de noviembre" value=""></label>'
     +'<label class="form-check"><input type="checkbox" id="debtPayAdvance" checked><span>Avanzar el próximo vencimiento un mes</span></label>'
-    +'<div class="form-hint">El pago se descuenta del saldo de la deuda. Si querés que también impacte en tus gastos, registralo como movimiento aparte.</div><div class="form-error" id="formError"></div>';
+    +'<div class="form-hint">Este pago descuenta el saldo y el vencimiento, pero no crea un gasto. Para registrarlo también como gasto, usá <b>Nuevo movimiento</b> y elegí la categoría de deudas.</div><div class="form-error" id="formError"></div>';
   openModal({title:'Registrar pago',sub:'Descontá un pago del saldo pendiente.',body:body,footer:[{label:'Cancelar'},{label:'Registrar pago',cls:'primary',onClick:function(dlg){saveDebtPayment(id,dlg);}}]});
 }
 function saveDebtPayment(id,dlg){
@@ -3028,8 +3482,8 @@ function saveDebtPayment(id,dlg){
   d.balance=Math.round((d.balance-amt)*100)/100;
   if(d.balance<0.005)d.balance=0;
   d.payments=d.payments||[];
-  var payment={id:uid(),date:date,amt:amt,note:note};
-  if(advance&&d.due){payment.prevDue=d.due;d.due=advanceDueDate(d.due);}
+  var payment={id:uid(),date:date,amt:amt,note:note,mode:'custom'};
+  if(advance&&d.due){payment.prevDue=d.due;payment.mode='cuota';d.due=advanceDueDate(d.due);}
   d.payments.push(payment);
   save();closeModal(dlg);render();toast(d.balance===0?'Deuda saldada':'Pago registrado','success');
 }
@@ -3037,7 +3491,7 @@ function openDebtDetail(id){
   var d=debtById(id);if(!d)return;
   var info=debtDueInfo(d);
   var pays=(d.payments||[]).slice().sort(function(a,b){return b.date.localeCompare(a.date);});
-  var payList=pays.length?pays.map(function(p){return '<div class="debt-payment-row"><span class="debt-payment-icon">'+ic('check',12)+'</span><div class="debt-payment-info"><div class="debt-payment-amt">'+esc(fmt(p.amt))+'</div><div class="debt-payment-meta">'+esc(dateLabel(p.date,true))+(p.note?' · '+esc(p.note):'')+'</div></div><button class="icon-btn danger" onclick="deleteDebtPayment(\''+d.id+'\',\''+p.id+'\')" aria-label="Eliminar pago" title="Eliminar pago">'+ic('trash',12)+'</button></div>';}).join(''):'<div class="tx-empty">Todavía no registraste pagos para esta deuda.</div>';
+  var payList=pays.length?pays.map(function(p){return '<div class="debt-payment-row"><span class="debt-payment-icon">'+ic('check',12)+'</span><div class="debt-payment-info"><div class="debt-payment-amt">'+esc(fmt(p.amt))+'</div><div class="debt-payment-meta">'+esc(dateLabel(p.date,true))+(p.note?' · '+esc(p.note):'')+(p.txId?' <span class="tx-link-note" title="Este pago tiene un gasto asociado">'+ic('link',10)+' gasto</span>':'')+'</div></div><button class="icon-btn danger" onclick="deleteDebtPayment(\''+d.id+'\',\''+p.id+'\')" aria-label="Eliminar pago" title="Eliminar pago">'+ic('trash',12)+'</button></div>';}).join(''):'<div class="tx-empty">Todavía no registraste pagos para esta deuda.</div>';
   var body='<div class="debt-detail-head"><div><span class="debt-detail-label">Saldo pendiente</span><div class="hero-amount" style="font-size:30px">'+esc(fmt(d.balance))+'</div><div class="debt-detail-sub">'+esc(debtTypeLabel(d.type))+(d.creditor?' · '+esc(d.creditor):'')+'</div></div><span class="debt-detail-badge '+info.cls+'">'+ic('calendar',12)+esc(info.label)+'</span></div>'
     +'<div class="debt-detail-stats"><div><span>Original</span><b>'+esc(fmt(d.original))+'</b></div><div><span>Pagado</span><b>'+esc(fmt(debtPaid(d)))+'</b></div><div><span>Cuota</span><b>'+(d.payment?esc(fmt(d.payment)):'—')+'</b></div><div><span>Tasa anual</span><b>'+(d.rate?NUM.format(d.rate)+'%':'—')+'</b></div></div>'
     +'<div class="debt-summary-progress"><div class="progress"><span style="width:'+debtProgress(d)+'%"></span></div><div class="debt-progress-label"><span>'+pct(debtProgress(d))+' pagado</span><span>'+esc(fmt(debtPaid(d)))+'</span></div></div>'
@@ -3050,17 +3504,30 @@ function openDebtDetail(id){
 function deleteDebt(id){
   var d=debtById(id);if(!d)return;
   var pays=(d.payments||[]).length;
+  var linkedTx=S.tx.filter(function(t){return String(t.debtId)===String(id);}).length;
   var extra=pays?' Se van a borrar '+pays+' pago'+(pays===1?'':'s')+' registrado'+(pays===1?'':'s')+'.':'';
-  confirmAction('Eliminar deuda','¿Querés eliminar <b>'+esc(d.name)+'</b> con saldo de <b>'+esc(fmt(d.balance))+'</b>?'+extra+' Esta acción no se puede deshacer.','Eliminar',function(){S.debts=S.debts.filter(function(x){return x.id!==id;});save();render();toast('Deuda eliminada');},true,'trash');
+  if(linkedTx)extra+=' Sus '+linkedTx+' movimiento'+(linkedTx===1?'':'s')+' de gasto quedarán como gastos normales.';
+  confirmAction('Eliminar deuda','¿Querés eliminar <b>'+esc(d.name)+'</b> con saldo de <b>'+esc(fmt(d.balance))+'</b>?'+extra+' Esta acción no se puede deshacer.','Eliminar',function(){
+    S.tx.forEach(function(t){if(String(t.debtId)===String(id)){t.debtId='';t.debtPaymentId='';}});
+    S.debts=S.debts.filter(function(x){return x.id!==id;});
+    save();render();toast('Deuda eliminada');
+  },true,'trash');
 }
 function deleteDebtPayment(debtId,payId){
   var d=debtById(debtId);if(!d)return;
   var p=(d.payments||[]).find(function(x){return x.id===payId;});if(!p)return;
   var last=d.payments[d.payments.length-1];
-  confirmAction('Eliminar pago','¿Querés eliminar el pago de <b>'+esc(fmt(p.amt))+'</b> del '+esc(dateLabel(p.date,true))+'? El saldo pendiente va a aumentar de nuevo.','Eliminar',function(){
+  var tx=p.txId?S.tx.find(function(t){return String(t.id)===String(p.txId);}):null;
+  var extra=tx?' También se va a eliminar el movimiento de gasto asociado de <b>'+esc(fmt(tx.amt))+'</b>.':'';
+  confirmAction('Eliminar pago','¿Querés eliminar el pago de <b>'+esc(fmt(p.amt))+'</b> del '+esc(dateLabel(p.date,true))+'? El saldo pendiente va a aumentar de nuevo.'+extra,'Eliminar',function(){
     d.balance=Math.round((d.balance+p.amt)*100)/100;
     d.payments=(d.payments||[]).filter(function(x){return x.id!==payId;});
     if(last&&last.id===payId&&p.prevDue)d.due=p.prevDue;
+    if(tx){
+      if(tx.account)adjustAccount(tx.account,-txAccountEffect(tx));
+      removeAutoMoves('tx',tx.id);
+      S.tx=S.tx.filter(function(x){return String(x.id)!==String(tx.id);});
+    }
     save();render();openDebtDetail(debtId);toast('Pago eliminado');
   },true,'trash');
 }
